@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Daser Aquarius — Actualizări
  * Description: Actualizări manuale pentru tema și modulele Aquarius din release-uri GitHub versionate.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.4
  * Requires PHP: 8.3
  * Author: Daser
@@ -19,6 +19,12 @@ function dau_components(): array {
         'daser-aquarius-updates/daser-aquarius-updates.php' => ['theme' => false, 'name' => 'Daser Aquarius — Actualizări'],
     ];
 }
+add_action('admin_init', static function (): void {
+    global $pagenow;
+    if ($pagenow === 'update-core.php' && ($_GET['force-check'] ?? '') === '1' && (current_user_can('update_plugins') || current_user_can('update_themes'))) {
+        delete_transient('dau_release');
+    }
+});
 function dau_repo(): string {
     $repo = (string) get_option('dau_repository', 'serbanraiescu/daser_hotel_manager');
     return preg_match('~^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$~D', $repo) ? $repo : '';

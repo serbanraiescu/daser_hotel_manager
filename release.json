@@ -1,9 +1,25 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "components": [
-    {"directory": "themes/daser-aquarius-hotel", "header": "style.css", "slug": "daser-aquarius-hotel"},
-    {"directory": "plugins/aquarius-hotel", "header": "aquarius-hotel.php", "slug": "aquarius-hotel"},
-    {"directory": "plugins/aquarius-coming-soon", "header": "aquarius-coming-soon.php", "slug": "aquarius-coming-soon"},
-    {"directory": "plugins/daser-aquarius-updates", "header": "daser-aquarius-updates.php", "slug": "daser-aquarius-updates"}
+    {
+      "directory": "themes/daser-aquarius-hotel",
+      "header": "style.css",
+      "slug": "daser-aquarius-hotel"
+    },
+    {
+      "directory": "plugins/aquarius-hotel",
+      "header": "aquarius-hotel.php",
+      "slug": "aquarius-hotel"
+    },
+    {
+      "directory": "plugins/aquarius-coming-soon",
+      "header": "aquarius-coming-soon.php",
+      "slug": "aquarius-coming-soon"
+    },
+    {
+      "directory": "plugins/daser-aquarius-updates",
+      "header": "daser-aquarius-updates.php",
+      "slug": "daser-aquarius-updates"
+    }
   ]
 }

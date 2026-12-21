@@ -2,17 +2,18 @@
 /**
  * Plugin Name: Aquarius Hotel
  * Description: Administrare hotel, camere, galerii și conținut Aquarius. Versiune de test separată de producție.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Update URI: false
  * Requires PHP: 8.3
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
+require_once __DIR__ . '/admin-ui.php';
 
 function aq_types(): array { return ['aq_room_type'=>'Tipuri de camere','aq_physical_room'=>'Camere fizice','aq_equipment'=>'Dotări cameră','aq_service'=>'Servicii']; }
 add_action('init', function () {
     foreach (aq_types() as $type=>$label) {
-        register_post_type($type, ['labels'=>['name'=>$label,'singular_name'=>$label,'add_new_item'=>'Adaugă: '.$label,'edit_item'=>'Editează: '.$label], 'public'=>in_array($type,['aq_room_type','aq_physical_room'],true),'show_ui'=>true,'show_in_menu'=>'aquarius-hotel','show_in_rest'=>true,'supports'=>['title','editor','thumbnail','excerpt','page-attributes'],'rewrite'=>$type==='aq_room_type'?['slug'=>'camere','with_front'=>false]:false,'has_archive'=>false]);
+        register_post_type($type, ['labels'=>aq_admin_labels($type,$label), 'public'=>in_array($type,['aq_room_type','aq_physical_room'],true),'show_ui'=>true,'show_in_menu'=>'aquarius-hotel','show_in_rest'=>true,'supports'=>['title','editor','thumbnail','excerpt','page-attributes'],'rewrite'=>$type==='aq_room_type'?['slug'=>'camere','with_front'=>false]:false,'has_archive'=>false]);
     }
     add_rewrite_rule('^camere/([^/]+)/([0-9]+)/?$', 'index.php?aq_physical_room=$matches[2]', 'top');
 });
@@ -29,6 +30,10 @@ function aq_fields(string $type): array {
 }
 add_action('add_meta_boxes',function(){foreach(aq_types() as $type=>$label){add_meta_box('aq-details','Configurare hotel','aq_meta_box',$type,'normal','high');if(in_array($type,['aq_room_type','aq_physical_room'],true))add_meta_box('aq-gallery','Galerie proprie — nu se amestecă între camere','aq_gallery_box',$type,'normal','default');}});
 function aq_meta_box($post):void {
+    if (in_array($post->post_type, ['aq_room_type', 'aq_physical_room'], true)) {
+        aq_admin_room_form($post);
+        return;
+    }
     wp_nonce_field('aq_save_room','aq_nonce');
     echo '<p>Poți salva drafturi incomplete. Câmpurile comerciale neconfirmate se lasă goale. Fotografia principală se alege la Imagine reprezentativă.</p><table class="form-table">';
     foreach(aq_fields($post->post_type) as $key=>$label){$value=get_post_meta($post->ID,'_aq_'.$key,true);echo '<tr><th><label for="aq-'.$key.'">'.esc_html($label).'</label></th><td>';
@@ -48,11 +53,13 @@ function aq_gallery_box($post):void {
     echo '</div><button type="button" class="button" id="aq-add-photo">Adaugă fotografii</button><template id="aq-photo-template">';aq_gallery_row('__INDEX__',[]);echo '</template>';
 }
 function aq_gallery_row($i,$r):void {
-    echo '<div class="aq-photo" style="border:1px solid #ccc;padding:12px;margin:8px 0;background:#fff"><span class="dashicons dashicons-move" aria-label="Trage pentru reordonare"></span> <label>ID imagine <input required type="number" min="1" name="aq_gallery['.$i.'][id]" value="'.esc_attr($r['id']??'').'" readonly></label> ';
-    if(!empty($r['id']))echo wp_get_attachment_image($r['id'],'thumbnail');
-    echo '<label>Text alternativ <input name="aq_gallery['.$i.'][alt]" value="'.esc_attr($r['alt']??'').'"></label> <label>Titlu/descriere <input name="aq_gallery['.$i.'][caption]" value="'.esc_attr($r['caption']??'').'"></label> <label><input type="checkbox" name="aq_gallery['.$i.'][public]" value="1" '.checked(!empty($r['public']),true,false).'> Publică</label> <button type="button" class="button aq-remove-photo">Elimină</button></div>';
+    $name = 'aq_gallery[' . $i . ']';
+    echo '<div class="aq-photo"><div class="aq-photo-preview">';
+    if (!empty($r['id'])) echo wp_get_attachment_image($r['id'], 'thumbnail');
+    else echo '<span class="dashicons dashicons-format-image" aria-hidden="true"></span>';
+    echo '</div><div class="aq-photo-fields"><input type="hidden" name="' . esc_attr($name . '[id]') . '" value="' . esc_attr($r['id'] ?? '') . '"><label>Text alternativ <span>(obligatoriu pentru afișare)</span><input name="' . esc_attr($name . '[alt]') . '" value="' . esc_attr($r['alt'] ?? '') . '"></label><label>Descriere afișată sub fotografie<input name="' . esc_attr($name . '[caption]') . '" value="' . esc_attr($r['caption'] ?? '') . '"></label><label class="aq-photo-visibility"><input type="checkbox" name="' . esc_attr($name . '[public]') . '" value="1" ' . checked(!empty($r['public']), true, false) . '> Afișează în galeria publică</label></div><div class="aq-photo-actions"><span class="dashicons dashicons-move" aria-hidden="true"></span><button type="button" class="button aq-photo-up" aria-label="Mută fotografia în sus">Sus</button><button type="button" class="button aq-photo-down" aria-label="Mută fotografia în jos">Jos</button><button type="button" class="button aq-remove-photo">Elimină</button></div></div>';
 }
-add_action('admin_enqueue_scripts',function(){ $screen=get_current_screen();if(!$screen||!array_key_exists($screen->post_type,aq_types()))return;wp_enqueue_media();wp_enqueue_script('jquery-ui-sortable');wp_enqueue_script('aq-admin',plugins_url('admin.js',__FILE__),['jquery','jquery-ui-sortable'],'0.1.0',true); });
+add_action('admin_enqueue_scripts',function(){ $screen=get_current_screen();if(!$screen||$screen->base!=='post'||!array_key_exists($screen->post_type,aq_types()))return;wp_enqueue_media();wp_enqueue_script('jquery-ui-sortable');wp_enqueue_script('aq-admin',plugins_url('admin.js',__FILE__),['jquery','jquery-ui-sortable'],filemtime(__DIR__.'/admin.js'),true); });
 function aq_save_error(string $message):void {set_transient('aq_error_'.get_current_user_id(),$message,60);}
 add_action('admin_notices',function(){$m=get_transient('aq_error_'.get_current_user_id());if($m){delete_transient('aq_error_'.get_current_user_id());echo '<div class="notice notice-error"><p>'.esc_html($m).'</p></div>';}});
 add_action('save_post',function($id,$post){

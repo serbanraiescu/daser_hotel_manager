@@ -16,6 +16,8 @@ jobs:
         run: find themes plugins tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Updater behavior
         run: php tests/updater.php
+      - name: Admin JavaScript syntax
+        run: node --check plugins/aquarius-hotel/admin.js
       - name: Build and verify ZIPs
         run: python3 scripts/build.py
   release:

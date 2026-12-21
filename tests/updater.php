@@ -11,6 +11,8 @@ define('MINUTE_IN_SECONDS', 60);
 $options = ['dau_repository' => 'example/aquarius-wordpress', 'dau_token' => 'fixture_token'];
 $transients = [];
 $filters = [];
+$actions = [];
+$permissions = true;
 $requests = [];
 $downloaded = [];
 $mode = 'release';
@@ -23,7 +25,9 @@ function is_wp_error($value) { return $value instanceof WP_Error; }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; }
-function add_action(...$args) {}
+function add_action($name, $callback, ...$args) { $GLOBALS['actions'][$name][] = $callback; }
+function current_user_can($cap) { return $GLOBALS['permissions']; }
+function delete_transient($key) { unset($GLOBALS['transients'][$key]); }
 function add_filter($name, $callback, ...$args) { $GLOBALS['filters'][$name][] = $callback; }
 function wp_remote_retrieve_response_code($r) { return $r['response']['code']; }
 function wp_remote_retrieve_body($r) { return $r['body'] ?? ''; }
@@ -101,6 +105,12 @@ try {
     $manual = $filters['auto_update_plugin'][0];
     check($manual(true, (object) ['plugin' => 'aquarius-hotel/aquarius-hotel.php']) === false, 'Aquarius automatic installs disabled');
     check($manual(true, (object) ['plugin' => 'another/plugin.php']) === true, 'Other plugin auto-update policy preserved');
+    $pagenow = 'update-core.php'; $_GET['force-check'] = '1'; $permissions = false;
+    $actions['admin_init'][0]();
+    check(isset($transients['dau_release']), 'Unprivileged requests cannot clear update cache');
+    $permissions = true; $actions['admin_init'][0]();
+    check(!isset($transients['dau_release']), 'WordPress Check again refreshes GitHub metadata');
+    unset($_GET['force-check']);
     $transients = []; $mode = 'release'; $tag = 'v2.0.0-beta';
     check(dau_release()['version'] === '', 'Prerelease tag excluded');
     $transients = []; $mode = 'error';

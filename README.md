@@ -21,6 +21,12 @@ Conținutul importului inițial este un punct de pornire. Datele fiscale, emailu
 
 Tokenul GitHub al WordPress este doar pentru citire. Accesul local de dezvoltare/push se configurează separat prin autentificarea GitHub, fără folosirea tokenului WordPress pentru scriere. Dacă tokenul lipsește/expiră sau repository-ul nu are un release publicat, nu apare update nou. Diagnosticul conexiunii și primul update real trebuie validate după conectarea GitHub.
 
+## Administrarea camerelor
+
+Listele categoriilor și camerelor fizice arată fotografia, capacitatea/categoria, inventarul asociat, galeria și starea. Limitele necunoscute nu sunt deduse, iar camerele nepublicate sunt indicate separat. Formularul grupează ocuparea și suprafața, dotările și secțiunea pliabilă SEO/identificatori. Galeria are previzualizare și mutare Sus/Jos, pe lângă drag-and-drop; eliminarea unui rând nu șterge fișierul Media.
+
+Verificări de integrare read-only: setează `AQ_WORDPRESS_ROOT` către o instalare izolată cu baza `aquarius_wordpress_demo` și rulează `php tests/admin-wordpress.php` cu mysqli activ. Opțional, `AQ_ADMIN_PREVIEW_DIR` generează preview-uri locale din datele demo, fără salvarea conținutului. Nu folosi această verificare pe hosting sau pe o bază cu date reale.
+
 ## Release
 
 Toate componentele folosesc aceeași versiune de suită. Actualizează `release.json` și câmpul Version din cele patru componente, rulează testele, apoi commit/push și tag `vX.Y.Z`. Workflow-ul validează PHP, testează updaterul și construiește pachetele. La tag, publică un GitHub Release cu patru ZIP-uri și sumele SHA-256. Nu folosi arhiva automată a surselor GitHub pentru update WordPress.
