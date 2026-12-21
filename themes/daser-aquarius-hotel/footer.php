@@ -1,0 +1,1 @@
+<?php defined('ABSPATH') || exit; echo aq_theme_html(file_get_contents(__DIR__.'/footer.html')); if(function_exists('aq_hotel_legal')) aq_hotel_legal(); wp_footer(); ?></body></html>

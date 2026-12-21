@@ -1,0 +1,227 @@
+{
+  "types": [
+    {
+      "id": "aq-room-01",
+      "name": "Dublă Deluxe",
+      "slug": "dubla-deluxe",
+      "description": null,
+      "short_description": null,
+      "capacity": 4,
+      "max_adults": null,
+      "max_children": null,
+      "area_m2": null,
+      "amenities": [],
+      "booking_highlights": null,
+      "order": 1,
+      "seo_title": null,
+      "seo_description": null
+    },
+    {
+      "id": "aq-room-02",
+      "name": "Deluxe Family",
+      "slug": "deluxe-family",
+      "description": null,
+      "short_description": null,
+      "capacity": 4,
+      "max_adults": 2,
+      "max_children": 2,
+      "area_m2": null,
+      "amenities": [],
+      "booking_highlights": null,
+      "order": 2,
+      "seo_title": null,
+      "seo_description": null
+    },
+    {
+      "id": "aq-room-03",
+      "name": "Junior Suite",
+      "slug": "junior-suite",
+      "description": null,
+      "short_description": null,
+      "capacity": 4,
+      "max_adults": null,
+      "max_children": null,
+      "area_m2": null,
+      "amenities": [],
+      "booking_highlights": null,
+      "order": 3,
+      "seo_title": null,
+      "seo_description": null
+    },
+    {
+      "id": "aq-room-04",
+      "name": "Apartament Deluxe",
+      "slug": "apartament-deluxe",
+      "description": null,
+      "short_description": null,
+      "capacity": 4,
+      "max_adults": null,
+      "max_children": null,
+      "area_m2": null,
+      "amenities": [],
+      "booking_highlights": null,
+      "order": 4,
+      "seo_title": null,
+      "seo_description": null
+    },
+    {
+      "id": "aq-room-05",
+      "name": "Dublă Premium",
+      "slug": "dubla-premium",
+      "description": null,
+      "short_description": null,
+      "capacity": 2,
+      "max_adults": null,
+      "max_children": null,
+      "area_m2": null,
+      "amenities": [],
+      "booking_highlights": null,
+      "order": 5,
+      "seo_title": null,
+      "seo_description": null
+    },
+    {
+      "id": "aq-room-06",
+      "name": "Dublă Simplă",
+      "slug": "dubla-simpla",
+      "description": null,
+      "short_description": null,
+      "capacity": 2,
+      "max_adults": null,
+      "max_children": null,
+      "area_m2": null,
+      "amenities": [],
+      "booking_highlights": null,
+      "order": 6,
+      "seo_title": null,
+      "seo_description": null
+    }
+  ],
+  "rooms": [
+    {
+      "number": "101",
+      "type_id": "aq-room-01",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "102",
+      "type_id": "aq-room-01",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "103",
+      "type_id": "aq-room-02",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "104",
+      "type_id": "aq-room-02",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "105",
+      "type_id": "aq-room-02",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "106",
+      "type_id": "aq-room-05",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "201",
+      "type_id": "aq-room-04",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "202",
+      "type_id": "aq-room-03",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "203",
+      "type_id": "aq-room-03",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "204",
+      "type_id": "aq-room-03",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "205",
+      "type_id": "aq-room-05",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "206",
+      "type_id": "aq-room-06",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    },
+    {
+      "number": "207",
+      "type_id": "aq-room-06",
+      "description": null,
+      "area_m2": null,
+      "features": null
+    }
+  ],
+  "services": [
+    {
+      "name": "Free Wi-Fi",
+      "kind": "equipment",
+      "description": null,
+      "icon": "wifi",
+      "show_label": false,
+      "enabled": true,
+      "type_ids": [],
+      "all_rooms": true,
+      "price_cents": null,
+      "unit": "stay",
+      "included": true
+    },
+    {
+      "name": "Minibar",
+      "kind": "equipment",
+      "description": null,
+      "icon": "catalog-minibar",
+      "show_label": false,
+      "enabled": true,
+      "type_ids": [],
+      "all_rooms": true,
+      "price_cents": 0,
+      "unit": "stay",
+      "included": false
+    }
+  ],
+  "settings": {
+    "name": "Aquarius Boutique Hotel",
+    "locality": "Câmpulung Moldovenesc",
+    "region": "Bucovina"
+  },
+  "pricing": {}
+}
