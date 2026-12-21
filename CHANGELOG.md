@@ -1,3 +1,11 @@
+# Aquarius 1.3.1
+
+- Corectată înregistrarea paginii ascunse a editorului, independent de meniul și submeniurile WordPress.
+- Linkurile de creare folosesc parametrul propriu aq_type, fără conflict cu post_type rezervat de WordPress.
+- Linkurile vechi din 1.3.0 sunt normalizate înainte de afișarea editorului.
+- Adăugate verificări de regresie cu meniul administrativ WordPress complet pentru editare/creare, categorii/camere fizice.
+- Fără modificări de date, galerii sau indexare.
+
 # Aquarius 1.3.0
 
 - Editor dedicat pentru categorii și camere fizice, cu taburi și panou de salvare, fără WooCommerce.

@@ -1,4 +1,4 @@
-Aquarius — Website în pregătire, 1.3.0
+Aquarius — Website în pregătire, 1.3.1
 
 INSTALARE
 WordPress > Module > Adaugă modul nou > Încarcă modul > alege aquarius-coming-soon.zip > Instalează acum > Activează.

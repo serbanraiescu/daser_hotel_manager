@@ -3,17 +3,24 @@ defined('ABSPATH') || exit;
 
 function aq_editor_type(string $type): bool { return in_array($type, ['aq_room_type', 'aq_physical_room'], true); }
 function aq_editor_url(int $id = 0, string $type = 'aq_room_type'): string {
-    return add_query_arg($id ? ['page' => 'aq-room-editor', 'post' => $id] : ['page' => 'aq-room-editor', 'post_type' => $type], admin_url('admin.php'));
+    return add_query_arg($id ? ['page' => 'aq-room-editor', 'post' => $id] : ['page' => 'aq-room-editor', 'aq_type' => $type], admin_url('admin.php'));
 }
 add_action('admin_menu', static function (): void {
-    add_submenu_page('aquarius-hotel', 'Editor camere Aquarius', 'Editor camere', 'edit_posts', 'aq-room-editor', 'aq_editor_page');
-    remove_submenu_page('aquarius-hotel', 'aq-room-editor');
+    // A standalone hidden admin page has a stable admin_page_* hook even when
+    // WordPress rewrites the hotel menu parent to its first post-type submenu.
+    add_submenu_page('', 'Editor camere Aquarius', 'Editor camere', 'edit_posts', 'aq-room-editor', 'aq_editor_page');
 }, 50);
+add_action('admin_init', static function (): void {
+    // Normalize bookmarked 1.3.0 creation links before WordPress dispatches them.
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || ($_GET['page'] ?? '') !== 'aq-room-editor' || !isset($_GET['post_type']) || !is_string($_GET['post_type']) || !aq_editor_type($_GET['post_type'])) return;
+    $url = aq_editor_url(absint($_GET['post'] ?? 0), $_GET['post_type']);
+    wp_safe_redirect($url); exit;
+});
 add_filter('parent_file', static fn($parent) => ($_GET['page'] ?? '') === 'aq-room-editor' ? 'aquarius-hotel' : $parent);
 add_filter('submenu_file', static function ($submenu) {
     if (($_GET['page'] ?? '') !== 'aq-room-editor') return $submenu;
     $post = get_post(absint($_GET['post'] ?? 0));
-    $type = $post ? $post->post_type : sanitize_key($_GET['post_type'] ?? 'aq_room_type');
+    $type = $post ? $post->post_type : sanitize_key($_GET['aq_type'] ?? 'aq_room_type');
     return aq_editor_type($type) ? 'edit.php?post_type=' . $type : $submenu;
 });
 add_filter('get_edit_post_link', static function ($url, $id, $context) {
@@ -184,7 +191,7 @@ function aq_editor_page(): void {
     $id = absint($_GET['post'] ?? 0);
     $post = $id ? get_post($id) : null;
     if (!$id) {
-        $type = sanitize_key($_GET['post_type'] ?? 'aq_room_type');
+        $type = sanitize_key($_GET['aq_type'] ?? 'aq_room_type');
         if (!aq_editor_type($type) || !current_user_can(get_post_type_object($type)->cap->create_posts)) wp_die('Nu ai acces.', '', ['response' => 403]);
         require_once ABSPATH . 'wp-admin/includes/post.php';
         $post = get_default_post_to_edit($type, true);

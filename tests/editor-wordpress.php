@@ -43,6 +43,26 @@ if (!$uploads) throw new RuntimeException('Set AQ_TEST_UPLOAD_DIR to an isolated
 if (!is_dir($uploads)) mkdir($uploads, 0777, true);
 add_filter('upload_dir', static fn($dir) => array_merge($dir, ['path' => $uploads, 'basedir' => $uploads, 'url' => 'http://127.0.0.1:4338/images', 'baseurl' => 'http://127.0.0.1:4338/images', 'subdir' => '', 'error' => false]));
 try {
+    require_once ABSPATH . 'wp-admin/includes/admin.php';
+    $pagenow = 'admin.php'; $typenow = ''; $taxnow = ''; $parent_file = ''; $plugin_page = 'aq-room-editor';
+    $_GET = ['page' => 'aq-room-editor']; $_REQUEST = $_GET;
+    require ABSPATH . 'wp-admin/menu.php';
+    foreach (['aq_room_type', 'aq_physical_room'] as $editorType) {
+        foreach (['edit', 'new'] as $operation) {
+            $url = aq_editor_url($operation === 'edit' ? 123 : 0, $editorType);
+            parse_str(wp_parse_url($url, PHP_URL_QUERY), $query);
+            aeq(!isset($query['post_type']), 'Editor URLs must not use reserved post_type query');
+            if ($operation === 'new') aeq(($query['aq_type'] ?? '') === $editorType, 'Creation URL keeps the requested entity');
+            $pagenow = 'admin.php'; $plugin_page = $query['page']; $typenow = ''; $parent_file = '';
+            $hook = get_plugin_page_hook($plugin_page, $pagenow);
+            aeq($hook === 'admin_page_aq-room-editor' && has_action($hook, 'aq_editor_page') !== false, 'Actual admin menu resolves editor callback');
+            aeq(user_can_access_admin_page(), 'Admin can dispatch registered editor route');
+        }
+    }
+    $adminForRoutes = get_current_user_id(); wp_set_current_user(0);
+    aeq(!current_user_can('edit_posts'), 'Hidden route does not grant anonymous editing capability');
+    wp_set_current_user($adminForRoutes);
+    unset($plugin_page); $pagenow = 'index.php'; $parent_file = ''; $typenow = '';
     $category = wp_insert_post(['post_type' => 'aq_room_type', 'post_status' => 'draft', 'post_title' => 'TEST Dublă Deluxe', 'post_content' => '<p>Descriere <strong>existentă</strong>.</p>']);
     update_post_meta($category, '_aq_stable_id', 'aq-room-01'); update_post_meta($category, '_aq_capacity', '2'); update_post_meta($category, '_aq_max_children', '0');
     wp_update_post(['ID' => $category, 'post_status' => 'publish']);
@@ -160,4 +180,8 @@ try {
         }
     }
     echo $checks . " editor integration assertions passed in the isolated test database.\n";
+} catch (Throwable $error) {
+    fwrite(STDERR, 'Editor fixture failure: ' . $error->getMessage() . ' (' . basename($error->getFile()) . ':' . $error->getLine() . ")\n");
+    $testExitCode = 1;
 } finally { aq_editor_drop_fixture($connection); $connection->close(); }
+if (isset($testExitCode)) exit($testExitCode);
