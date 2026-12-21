@@ -20,7 +20,7 @@ function dau_components(): array {
     ];
 }
 function dau_repo(): string {
-    $repo = (string) get_option('dau_repository', '');
+    $repo = (string) get_option('dau_repository', 'serbanraiescu/daser_hotel_manager');
     return preg_match('~^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$~D', $repo) ? $repo : '';
 }
 function dau_headers(string $accept = 'application/vnd.github+json'): array {
