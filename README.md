@@ -25,6 +25,14 @@ Tokenul GitHub al WordPress este doar pentru citire. Accesul local de dezvoltare
 
 Listele categoriilor și camerelor fizice arată fotografia, capacitatea/categoria, inventarul asociat, galeria și starea. Limitele necunoscute nu sunt deduse, iar camerele nepublicate sunt indicate separat. Formularul grupează ocuparea și suprafața, dotările și secțiunea pliabilă SEO/identificatori. Galeria are previzualizare și mutare Sus/Jos, pe lângă drag-and-drop; eliminarea unui rând nu șterge fișierul Media.
 
+„Editează” și „Adaugă” deschid editorul dedicat Aquarius, cu taburi Prezentare, Fotografii, Dotări, Capacitate, Camere asociate (pentru categorii) și SEO. Nu necesită WooCommerce. Panoul din dreapta gestionează starea și fotografia principală. Galeriile sunt independente; alegerea fotografiei principale se face din galeria înregistrării. Descrierile HTML existente sunt păstrate, iar valorile necunoscute rămân goale.
+
+Previzualizarea din editor este internă: arată galeria curentă și galeriile camerelor asociate pe care utilizatorul are dreptul să le editeze. Nu publică pagina, nu garantează atribuirea unei camere și nu activează rezervarea. Butonul Rezervă este inactiv aici. Selectorul public de fotografii pe website este o etapă separată.
+
+Salvarea verifică nonce-ul, drepturile, identificatorii, fotografiile și versiunea datelor înaintea scrierii. Modificările sunt aplicate tranzacțional pe tabele InnoDB. O eroare de validare păstrează datele existente și reafișează formularul; un conflict de editare cere verificarea versiunii curente. Sunt afișate numai erori generale, fără interogări SQL sau detalii private.
+
+Testul de salvare `tests/editor-wordpress.php` necesită runtime-ul WordPress prin `AQ_WORDPRESS_ROOT`, `AQ_TEST_DB_PASSWORD` pentru utilizatorul limitat `aquarius_test` și un director de fixture-uri `AQ_TEST_UPLOAD_DIR`. Folosește exclusiv baza `aquarius_laravel_test` la 127.0.0.1:13326 și prefixul `aq_editor_test_`; numai tabelele acelui prefix sunt create/șterse, fără a atinge tabele Laravel sau baza demo. Emailurile și HTTP extern sunt oprite. Nu configura acest test pe hosting. Previzualizările locale pot fi generate cu `AQ_EDITOR_PREVIEW_DIR`.
+
 Verificări de integrare read-only: setează `AQ_WORDPRESS_ROOT` către o instalare izolată cu baza `aquarius_wordpress_demo` și rulează `php tests/admin-wordpress.php` cu mysqli activ. Opțional, `AQ_ADMIN_PREVIEW_DIR` generează preview-uri locale din datele demo, fără salvarea conținutului. Nu folosi această verificare pe hosting sau pe o bază cu date reale.
 
 ## Release

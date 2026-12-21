@@ -1,3 +1,12 @@
+# Aquarius 1.3.0
+
+- Editor dedicat pentru categorii și camere fizice, cu taburi și panou de salvare, fără WooCommerce.
+- Galerii independente, fotografie principală aleasă din galerie și navigare către camerele asociate.
+- Previzualizare internă a galeriilor, fără rezervare activă sau promisiunea unui număr de cameră.
+- Verificarea drepturilor, nonce-ului și a conflictelor de editare; validare înainte de scriere și salvare tranzacțională pe InnoDB.
+- Erorile de validare păstrează înregistrarea existentă și permit corectarea formularului.
+- Fără migrare de date comerciale, modificări PMS, plăți sau activarea indexării.
+
 # Aquarius 1.2.0
 
 - Liste pentru categorii și camere fizice cu fotografii, capacitate, asocieri, galerie și stare.

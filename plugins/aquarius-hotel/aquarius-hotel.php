@@ -2,13 +2,14 @@
 /**
  * Plugin Name: Aquarius Hotel
  * Description: Administrare hotel, camere, galerii și conținut Aquarius. Versiune de test separată de producție.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Update URI: false
  * Requires PHP: 8.3
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 require_once __DIR__ . '/admin-ui.php';
+require_once __DIR__ . '/room-editor.php';
 
 function aq_types(): array { return ['aq_room_type'=>'Tipuri de camere','aq_physical_room'=>'Camere fizice','aq_equipment'=>'Dotări cameră','aq_service'=>'Servicii']; }
 add_action('init', function () {
@@ -52,17 +53,24 @@ function aq_gallery_box($post):void {
     foreach($rows as $i=>$row)aq_gallery_row($i,$row);
     echo '</div><button type="button" class="button" id="aq-add-photo">Adaugă fotografii</button><template id="aq-photo-template">';aq_gallery_row('__INDEX__',[]);echo '</template>';
 }
-function aq_gallery_row($i,$r):void {
+function aq_gallery_row($i,$r,$editor=false):void {
     $name = 'aq_gallery[' . $i . ']';
     echo '<div class="aq-photo"><div class="aq-photo-preview">';
-    if (!empty($r['id'])) echo wp_get_attachment_image($r['id'], 'thumbnail');
+    if (!empty($r['id'])) echo wp_get_attachment_image($r['id'], $editor ? 'medium' : 'thumbnail');
     else echo '<span class="dashicons dashicons-format-image" aria-hidden="true"></span>';
-    echo '</div><div class="aq-photo-fields"><input type="hidden" name="' . esc_attr($name . '[id]') . '" value="' . esc_attr($r['id'] ?? '') . '"><label>Text alternativ <span>(obligatoriu pentru afișare)</span><input name="' . esc_attr($name . '[alt]') . '" value="' . esc_attr($r['alt'] ?? '') . '"></label><label>Descriere afișată sub fotografie<input name="' . esc_attr($name . '[caption]') . '" value="' . esc_attr($r['caption'] ?? '') . '"></label><label class="aq-photo-visibility"><input type="checkbox" name="' . esc_attr($name . '[public]') . '" value="1" ' . checked(!empty($r['public']), true, false) . '> Afișează în galeria publică</label></div><div class="aq-photo-actions"><span class="dashicons dashicons-move" aria-hidden="true"></span><button type="button" class="button aq-photo-up" aria-label="Mută fotografia în sus">Sus</button><button type="button" class="button aq-photo-down" aria-label="Mută fotografia în jos">Jos</button><button type="button" class="button aq-remove-photo">Elimină</button></div></div>';
+    echo '</div><div class="aq-photo-fields"><input type="hidden" name="' . esc_attr($name . '[id]') . '" value="' . esc_attr($r['id'] ?? '') . '">';
+    if ($editor) echo '<details class="aq-photo-details"><summary>Text alternativ și descriere</summary>';
+    echo '<label>Text alternativ <span>(obligatoriu pentru afișare)</span><input name="' . esc_attr($name . '[alt]') . '" value="' . esc_attr($r['alt'] ?? '') . '"></label><label>Descriere afișată sub fotografie<input name="' . esc_attr($name . '[caption]') . '" value="' . esc_attr($r['caption'] ?? '') . '"></label>';
+    if ($editor) echo '</details>';
+    echo '<label class="aq-photo-visibility"><input type="checkbox" name="' . esc_attr($name . '[public]') . '" value="1" ' . checked(!empty($r['public']), true, false) . '> Afișează în galeria publică</label>';
+    if ($editor) echo '<button type="button" class="button aq-set-cover">Alege ca principală</button>';
+    echo '</div><div class="aq-photo-actions"><span class="dashicons dashicons-move" aria-hidden="true"></span><button type="button" class="button aq-photo-up" aria-label="Mută fotografia în sus">Sus</button><button type="button" class="button aq-photo-down" aria-label="Mută fotografia în jos">Jos</button><button type="button" class="button aq-remove-photo">Elimină</button></div></div>';
 }
 add_action('admin_enqueue_scripts',function(){ $screen=get_current_screen();if(!$screen||$screen->base!=='post'||!array_key_exists($screen->post_type,aq_types()))return;wp_enqueue_media();wp_enqueue_script('jquery-ui-sortable');wp_enqueue_script('aq-admin',plugins_url('admin.js',__FILE__),['jquery','jquery-ui-sortable'],filemtime(__DIR__.'/admin.js'),true); });
 function aq_save_error(string $message):void {set_transient('aq_error_'.get_current_user_id(),$message,60);}
 add_action('admin_notices',function(){$m=get_transient('aq_error_'.get_current_user_id());if($m){delete_transient('aq_error_'.get_current_user_id());echo '<div class="notice notice-error"><p>'.esc_html($m).'</p></div>';}});
 add_action('save_post',function($id,$post){
+    if (($GLOBALS['aq_editor_context']['id'] ?? 0) === $id) return;
     if(!array_key_exists($post->post_type,aq_types())||wp_is_post_revision($id)||wp_is_post_autosave($id)||!current_user_can('edit_post',$id)||!isset($_POST['aq_nonce'])||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['aq_nonce'])),'aq_save_room'))return;
     $data=isset($_POST['aq'])&&is_array($_POST['aq'])?wp_unslash($_POST['aq']):[];$clean=[];$error='';
     foreach(aq_fields($post->post_type) as $key=>$label){$value=$data[$key]??'';if(!is_scalar($value)){$error='Valoare invalidă.';break;}$value=in_array($key,['amenities','features'],true)?sanitize_textarea_field($value):sanitize_text_field($value);
@@ -155,7 +163,8 @@ add_action('template_redirect',function(){
 add_filter('wp_insert_post_data',function($data,$postarr){
     $kind=$data['post_type']??'';if(($data['post_status']??'')!=='publish'||!in_array($kind,['aq_room_type','aq_physical_room'],true))return $data;
     $id=(int)($postarr['ID']??0);$input=[];
-    if(isset($_POST['aq_nonce'])&&wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['aq_nonce'])),'aq_save_room')&&is_array($_POST['aq']??null))$input=wp_unslash($_POST['aq']);
+    if (($GLOBALS['aq_editor_context']['id'] ?? 0) === $id) $input = $GLOBALS['aq_editor_context']['fields'];
+    elseif(isset($_POST['aq_nonce'])&&wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['aq_nonce'])),'aq_save_room')&&is_array($_POST['aq']??null))$input=wp_unslash($_POST['aq']);
     $key=$kind==='aq_room_type'?'stable_id':'number';$value=$input[$key]??get_post_meta($id,'_aq_'.$key,true);$valid=is_scalar($value)&&preg_match($kind==='aq_room_type'?'/^aq-room-0[1-6]$/D':'/^[0-9]{1,6}$/D',(string)$value);
     if($valid&&get_posts(['post_type'=>$kind,'post_status'=>'any','post__not_in'=>$id?[$id]:[],'meta_key'=>'_aq_'.$key,'meta_value'=>$value,'fields'=>'ids','numberposts'=>1]))$valid=false;
     if($kind==='aq_physical_room'){$parent=get_post((int)($input['type_id']??get_post_meta($id,'_aq_type_id',true)));$valid=$valid&&$parent&&$parent->post_type==='aq_room_type';}

@@ -2,7 +2,7 @@ jQuery(function ($) {
     const rows = $('#aq-gallery-rows');
     if (!rows.length) return;
     const live = $('<p class="aq-gallery-live" role="status" aria-live="polite"></p>').insertAfter(rows);
-    function announce(text) { live.text(text + ' Salvează pagina pentru a păstra modificările.'); }
+    function announce(text) { live.text(text + ' Salvează pagina pentru a păstra modificările.'); rows.trigger('aq:gallerychange'); }
     rows.sortable({handle: '.dashicons-move', update: function () { announce('Ordinea fotografiilor a fost modificată.'); }});
     let sequence = 0;
     $('#aq-add-photo').on('click', function () {

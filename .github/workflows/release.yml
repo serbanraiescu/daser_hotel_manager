@@ -17,7 +17,9 @@ jobs:
       - name: Updater behavior
         run: php tests/updater.php
       - name: Admin JavaScript syntax
-        run: node --check plugins/aquarius-hotel/admin.js
+        run: |
+          node --check plugins/aquarius-hotel/admin.js
+          node --check plugins/aquarius-hotel/room-editor.js
       - name: Build and verify ZIPs
         run: python3 scripts/build.py
   release:
