@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Aquarius Hotel
  * Description: Administrare hotel, camere, galerii și conținut Aquarius. Versiune de test separată de producție.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Update URI: false
  * Requires PHP: 8.3
  * License: GPL-2.0-or-later
@@ -11,6 +11,7 @@ defined('ABSPATH') || exit;
 require_once __DIR__ . '/admin-ui.php';
 require_once __DIR__ . '/room-editor.php';
 require_once __DIR__ . '/catalog.php';
+require_once __DIR__ . '/catalog-seed.php';
 
 function aq_types(): array { return ['aq_room_type'=>'Tipuri de camere','aq_physical_room'=>'Camere fizice','aq_equipment'=>'Dotări cameră','aq_service'=>'Servicii']; }
 add_action('init', function () {

@@ -1,0 +1,1069 @@
+{
+  "schema_version": 1,
+  "confirmation": "Piscinele, cele patru saune, sala fitness, terenurile de sport și aBistro au fost reconfirmate de proprietar în conversație. Piscina exterioară este disponibilă doar vara. Wi-Fi și minibar provin din configurația existentă aprobată. Detaliile istorice rămân inactive pentru verificare.",
+  "items": [
+    {
+      "key": "wifi",
+      "name": "Wi-Fi",
+      "slug": "wifi",
+      "category": "hotel",
+      "subcategory": "Internet și conectivitate",
+      "icon": "lucide-wifi",
+      "description": "Conexiune Wi-Fi pentru oaspeții hotelului.",
+      "mode": "free",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 10,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Free Wi-Fi",
+        "WiFi",
+        "Wi-Fi gratuit",
+        "WiFi gratuit",
+        "Internet Wi-Fi"
+      ],
+      "provenance": {
+        "status": "existing_configuration",
+        "sources": [
+          "https://aquarius-center.ro/camere/",
+          "data/hotel.json"
+        ]
+      }
+    },
+    {
+      "key": "parcare",
+      "name": "Parcare",
+      "slug": "parcare",
+      "category": "hotel",
+      "subcategory": "Acces și transport",
+      "icon": "lucide-square-parking",
+      "description": "Parcare pentru oaspeți. Disponibilitatea locurilor și condițiile actuale necesită verificare.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 20,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Parcare auto",
+        "Parking"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "minibar",
+      "name": "Minibar",
+      "slug": "minibar",
+      "category": "room",
+      "subcategory": "Confort și băuturi",
+      "icon": "lucide-refrigerator",
+      "description": "Minibar în cameră. Produsele consumate se taxează separat conform informațiilor hotelului.",
+      "mode": "paid",
+      "schedule": "",
+      "access": "",
+      "order": 30,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "service",
+      "aliases": [
+        "Mini-bar"
+      ],
+      "provenance": {
+        "status": "existing_configuration",
+        "sources": [
+          "https://aquarius-center.ro/camere/",
+          "data/hotel.json"
+        ]
+      }
+    },
+    {
+      "key": "piscina-interioara",
+      "name": "Piscină interioară",
+      "slug": "piscina-interioara",
+      "category": "spa",
+      "subcategory": "Piscine",
+      "icon": "lucide-waves",
+      "description": "Piscină interioară acoperită pentru înot și relaxare.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 40,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Piscina interioara",
+        "Bazin interior"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/piscina/"
+        ]
+      }
+    },
+    {
+      "key": "piscina-exterioara",
+      "name": "Piscină exterioară",
+      "slug": "piscina-exterioara",
+      "category": "spa",
+      "subcategory": "Piscine",
+      "icon": "lucide-waves",
+      "description": "Piscină în aer liber, disponibilă doar în sezonul de vară.",
+      "mode": "unconfirmed",
+      "schedule": "Doar în sezonul de vară. Programul zilnic se confirmă la recepție.",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 50,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Piscina exterioara",
+        "Bazin exterior"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/piscina/"
+        ]
+      }
+    },
+    {
+      "key": "sauna-uscata",
+      "name": "Saună uscată",
+      "slug": "sauna-uscata",
+      "category": "spa",
+      "subcategory": "Saune",
+      "icon": "lucide-flame",
+      "description": "Saună uscată în zona SPA.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 60,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Sauna uscata"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/saunele-aquarius/"
+        ]
+      }
+    },
+    {
+      "key": "sauna-cu-sare",
+      "name": "Saună cu sare",
+      "slug": "sauna-cu-sare",
+      "category": "spa",
+      "subcategory": "Saune",
+      "icon": "lucide-sparkles",
+      "description": "Saună cu sare în zona SPA.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 70,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Sauna cu sare",
+        "Salină",
+        "Saună salină"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/saunele-aquarius/"
+        ]
+      }
+    },
+    {
+      "key": "sauna-umeda",
+      "name": "Saună umedă",
+      "slug": "sauna-umeda",
+      "category": "spa",
+      "subcategory": "Saune",
+      "icon": "lucide-droplets",
+      "description": "Saună umedă în zona SPA.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 80,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Sauna umeda"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/saunele-aquarius/"
+        ]
+      }
+    },
+    {
+      "key": "sauna-infrarosu",
+      "name": "Saună cu infraroșu",
+      "slug": "sauna-infrarosu",
+      "category": "spa",
+      "subcategory": "Saune",
+      "icon": "lucide-thermometer",
+      "description": "Saună cu infraroșu în zona SPA.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 90,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Sauna cu infrarosu",
+        "Saună infraroșu"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/saunele-aquarius/"
+        ]
+      }
+    },
+    {
+      "key": "dusuri-spa",
+      "name": "Dușuri în zona SPA",
+      "slug": "dusuri-spa",
+      "category": "spa",
+      "subcategory": "Igienă și confort",
+      "icon": "lucide-shower-head",
+      "description": "Dușuri asociate zonei de piscine și saune. Configurația actuală se verifică înainte de activare.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 100,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/saunele-aquarius/"
+        ]
+      }
+    },
+    {
+      "key": "sala-fitness",
+      "name": "Sală de fitness",
+      "slug": "sala-fitness",
+      "category": "fitness",
+      "subcategory": "Fitness",
+      "icon": "lucide-dumbbell",
+      "description": "Sală de fitness pentru antrenamente cardio și de forță.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 110,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Sala fitness",
+        "Fitness",
+        "Sală fitness"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "terenuri-sport",
+      "name": "Terenuri de sport",
+      "slug": "terenuri-sport",
+      "category": "fitness",
+      "subcategory": "Sport în aer liber",
+      "icon": "lucide-trophy",
+      "description": "Terenuri pentru fotbal, minifotbal și tenis de câmp.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 120,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Terenuri sportive",
+        "Teren de sport"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/terenuri-de-sport/"
+        ]
+      }
+    },
+    {
+      "key": "restaurant-abistro",
+      "name": "Restaurant aBistro",
+      "slug": "restaurant-abistro",
+      "category": "restaurant",
+      "subcategory": "Restaurant",
+      "icon": "lucide-utensils",
+      "description": "Restaurantul aBistro din cadrul complexului Aquarius.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 130,
+      "active": true,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "aBistro",
+        "Restaurant (aBistro)",
+        "Bistro"
+      ],
+      "provenance": {
+        "status": "current_confirmed",
+        "sources": [
+          "https://aquarius-center.ro/",
+          "https://aquarius-center.ro/abistro/"
+        ]
+      }
+    },
+    {
+      "key": "mic-dejun",
+      "name": "Mic dejun",
+      "slug": "mic-dejun",
+      "category": "restaurant",
+      "subcategory": "Mic dejun",
+      "icon": "lucide-croissant",
+      "description": "Serviciu menționat în prezentarea istorică a hotelului. Disponibilitatea și includerea în tarif se verifică separat.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 140,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "service",
+      "aliases": [
+        "Breakfast"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "aer-conditionat",
+      "name": "Aer condiționat",
+      "slug": "aer-conditionat",
+      "category": "room",
+      "subcategory": "Climatizare",
+      "icon": "lucide-air-vent",
+      "description": "Climatizare în cameră.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 150,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "AC",
+        "Air conditioning"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "frigider",
+      "name": "Frigider",
+      "slug": "frigider",
+      "category": "room",
+      "subcategory": "Confort și băuturi",
+      "icon": "lucide-refrigerator",
+      "description": "Frigider în cameră.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 160,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Frigider în cameră",
+        "Mini-frigider"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "smart-tv",
+      "name": "Smart TV",
+      "slug": "smart-tv",
+      "category": "room",
+      "subcategory": "Internet și divertisment",
+      "icon": "lucide-tv",
+      "description": "Televizor Smart TV în cameră.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 170,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "SmartTV",
+        "Televizor Smart TV"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "pat-matrimonial",
+      "name": "Pat matrimonial",
+      "slug": "pat-matrimonial",
+      "category": "room",
+      "subcategory": "Paturi și odihnă",
+      "icon": "lucide-bed-double",
+      "description": "Pat matrimonial. Dimensiunile și configurația se confirmă pentru fiecare categorie.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 180,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Pat dublu",
+        "Pat matrimonial XL"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "canapea-extensibila",
+      "name": "Canapea extensibilă",
+      "slug": "canapea-extensibila",
+      "category": "room",
+      "subcategory": "Paturi și odihnă",
+      "icon": "lucide-sofa",
+      "description": "Canapea extensibilă în categoriile care dispun de această dotare.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 190,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "paturi-suprapuse",
+      "name": "Paturi suprapuse",
+      "slug": "paturi-suprapuse",
+      "category": "room",
+      "subcategory": "Paturi și odihnă",
+      "icon": "lucide-bed",
+      "description": "Paturi suprapuse în configurațiile de familie documentate.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 200,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "dormitor-separat",
+      "name": "Dormitor separat",
+      "slug": "dormitor-separat",
+      "category": "room",
+      "subcategory": "Compartimentare",
+      "icon": "lucide-door-open",
+      "description": "Dormitor separat de zona de zi.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 210,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Dormitor independent"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "zona-de-zi",
+      "name": "Zonă de zi",
+      "slug": "zona-de-zi",
+      "category": "room",
+      "subcategory": "Compartimentare",
+      "icon": "lucide-armchair",
+      "description": "Zonă de zi sau de relaxare în cameră.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 220,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "fereastra-mansarda",
+      "name": "Fereastră de mansardă",
+      "slug": "fereastra-mansarda",
+      "category": "room",
+      "subcategory": "Compartimentare",
+      "icon": "lucide-sun",
+      "description": "Fereastră de tavan în camerele pentru care această configurație este confirmată.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 230,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Geam Velux",
+        "Fereastră Velux"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "halat-baie",
+      "name": "Halat de baie",
+      "slug": "halat-baie",
+      "category": "room",
+      "subcategory": "Baie și confort",
+      "icon": "lucide-shirt",
+      "description": "Halat de baie pus la dispoziția oaspeților în configurațiile confirmate.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 240,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Halate",
+        "Halate de baie"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "papuci",
+      "name": "Papuci de cameră",
+      "slug": "papuci",
+      "category": "room",
+      "subcategory": "Baie și confort",
+      "icon": "lucide-footprints",
+      "description": "Papuci de cameră pentru oaspeți.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 250,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Papuci",
+        "Papuci de casă"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "articole-toaleta",
+      "name": "Articole de toaletă",
+      "slug": "articole-toaleta",
+      "category": "room",
+      "subcategory": "Baie și confort",
+      "icon": "lucide-soap-dispenser-droplet",
+      "description": "Articole de toaletă pentru uzul oaspeților.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 260,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "camera-nefumatori",
+      "name": "Cameră pentru nefumători",
+      "slug": "camera-nefumatori",
+      "category": "room",
+      "subcategory": "Confort și reguli",
+      "icon": "lucide-cigarette-off",
+      "description": "Cameră pentru nefumători, conform informațiilor confirmate pentru categoria respectivă.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "",
+      "order": 270,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Nefumători",
+        "Camere pentru nefumători"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/camere/"
+        ]
+      }
+    },
+    {
+      "key": "aparat-abdominali",
+      "name": "Aparat pentru abdominali",
+      "slug": "aparat-abdominali",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Aparat pentru antrenarea musculaturii abdominale. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 280,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Aparat pentru drepții abdominali"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "aparat-oblici",
+      "name": "Aparat pentru oblicii abdominali",
+      "slug": "aparat-oblici",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Aparat pentru exerciții dedicate oblicilor abdominali. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 290,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "aparat-fluturari",
+      "name": "Aparat pentru fluturări",
+      "slug": "aparat-fluturari",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Aparat pentru fluturări orizontale. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 300,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Aparat pentru fluturări orizontale"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "presa-multifunctionala",
+      "name": "Presă multifuncțională",
+      "slug": "presa-multifunctionala",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Presă pentru exerciții de forță. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 310,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "aparat-multifunctional",
+      "name": "Aparat multifuncțional",
+      "slug": "aparat-multifunctional",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Stație multifuncțională pentru antrenamente de forță. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 320,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "banca-scott",
+      "name": "Bancă Scott",
+      "slug": "banca-scott",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Bancă pentru exerciții de biceps. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 330,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "banca-impins",
+      "name": "Bancă pentru împins",
+      "slug": "banca-impins",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Bancă pentru împins orizontal de la piept. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 340,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "banca-lombari",
+      "name": "Bancă pentru lombari",
+      "slug": "banca-lombari",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Bancă pentru exerciții dedicate musculaturii lombare. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 350,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "aparat-fesieri",
+      "name": "Aparat pentru fesieri",
+      "slug": "aparat-fesieri",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Aparat pentru exerciții dedicate musculaturii fesierilor. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 360,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "bare-fitness",
+      "name": "Bare pentru antrenament",
+      "slug": "bare-fitness",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Bare pentru exerciții de forță. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 370,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "gantere",
+      "name": "Gantere",
+      "slug": "gantere",
+      "category": "fitness",
+      "subcategory": "Echipamente de forță",
+      "icon": "lucide-dumbbell",
+      "description": "Gantere pentru exerciții de forță. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 380,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "bicicleta-fitness",
+      "name": "Bicicletă fitness",
+      "slug": "bicicleta-fitness",
+      "category": "fitness",
+      "subcategory": "Echipamente cardio",
+      "icon": "lucide-bike",
+      "description": "Bicicletă staționară pentru antrenament cardio. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 390,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [
+        "Bicicletă staționară"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "bicicleta-eliptica",
+      "name": "Bicicletă eliptică",
+      "slug": "bicicleta-eliptica",
+      "category": "fitness",
+      "subcategory": "Echipamente cardio",
+      "icon": "lucide-bike",
+      "description": "Bicicletă eliptică pentru antrenament cardio. Echipament documentat în arhivă; se verifică disponibilitatea actuală.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile de acces se confirmă la recepție.",
+      "order": 400,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "facility",
+      "aliases": [],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/fitness/"
+        ]
+      }
+    },
+    {
+      "key": "conferinte-abistro",
+      "name": "Spațiu pentru conferințe în aBistro",
+      "slug": "conferinte-abistro",
+      "category": "services",
+      "subcategory": "Evenimente și business",
+      "icon": "lucide-presentation",
+      "description": "Amenajarea restaurantului pentru conferințe este menționată în prezentarea istorică. Configurația și disponibilitatea actuale se verifică înainte de activare.",
+      "mode": "unconfirmed",
+      "schedule": "",
+      "access": "Condițiile și disponibilitatea se confirmă cu hotelul.",
+      "order": 410,
+      "active": false,
+      "room_selectable": true,
+      "all_rooms": false,
+      "kind": "service",
+      "aliases": [
+        "Sală de conferințe",
+        "Conferințe aBistro"
+      ],
+      "provenance": {
+        "status": "historical_review",
+        "sources": [
+          "https://aquarius-center.ro/abistro/"
+        ]
+      }
+    }
+  ]
+}

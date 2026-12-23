@@ -1,3 +1,12 @@
+# Aquarius 1.4.1 — Facilități Aquarius precompletate
+
+- Completare automată a catalogului la prima accesare administrativă după update, cu 41 de definiții documentate și iconițe locale.
+- Active la creare: piscine, patru saune, fitness, terenuri de sport și aBistro, reconfirmate de proprietar; piscina exterioară este marcată exclusiv pentru sezonul de vară. Wi-Fi/minibarul își păstrează configurația existentă.
+- Cele 30 de detalii documentate numai în arhivă rămân inactive pentru revizuire; fără prețuri, program zilnic sau includere în tariful camerei inventate.
+- Import tranzacțional și repetabil, cu reutilizarea UUID-urilor existente, inclusiv nume/sluguri editate; fără suprascrierea activării, textelor, regimului, galeriilor sau asocierilor camerelor.
+- Documentație de proveniență în docs/FACILITIES_CATALOGUE.md și teste de rollback, recuperare și păstrare a editărilor.
+- Fără schimbări ale landingului sau booking-ului; toate componentele primesc versiunea suitei 1.4.1.
+
 # Aquarius 1.4.0 — Informații hotel
 
 - Opt taburi verticale și salvare centralizată, fără dependență WooCommerce.

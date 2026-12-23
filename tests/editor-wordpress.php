@@ -160,6 +160,7 @@ try {
     wp_set_current_user($admin);
     if (getenv('AQ_TEST_CATALOG') === '1') require __DIR__ . '/catalog-cases.php';
     if (getenv('AQ_TEST_CATALOG_UPLOAD') === '1') require __DIR__ . '/catalog-upload-cases.php';
+    if (getenv('AQ_TEST_FACILITIES_SEED') === '1') require __DIR__ . '/catalog-seed-cases.php';
     $output = getenv('AQ_EDITOR_PREVIEW_DIR');
     if ($output) {
         if (!is_dir($output)) mkdir($output, 0777, true);

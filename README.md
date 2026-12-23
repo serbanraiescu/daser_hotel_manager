@@ -37,6 +37,8 @@ Verificări de integrare read-only: setează `AQ_WORDPRESS_ROOT` către o instal
 
 ## Informații hotel — versiunea 1.4.0
 
+În **1.4.1**, catalogul se completează automat la prima accesare administrativă după update cu facilitățile documentate Aquarius, fără dublarea sau suprascrierea înregistrărilor existente. Piscinele, cele patru saune, fitnessul, terenurile de sport și aBistro au fost reconfirmate de proprietar. **Piscina exterioară este disponibilă doar vara**. Detaliile exclusiv istorice sunt adăugate inactive pentru revizuire. Wi-Fi și minibarul își păstrează configurația existentă; noile facilități nu sunt atribuite automat camerelor și nu presupun acces gratuit. Vezi [lista și regulile importului](docs/FACILITIES_CATALOGUE.md). Testele se extind cu `AQ_TEST_FACILITIES_SEED=1`.
+
 Meniul **Aquarius Hotel → Informații hotel** centralizează opt taburi verticale: General, Facilități, Servicii, SPA & Piscină, Restaurant, Fitness, Politici și Bibliotecă iconițe. Toate modificările formularului se salvează împreună; adăugarea/editarea unui element din catalog folosește același buton. Nu necesită WooCommerce. Schimbarea paginii fără salvare afișează avertizarea browserului.
 
 Catalogul păstrează un UUID permanent `aqc-…`, separat de slugul editabil. Elementele au categorie/subcategorie, tip, descriere, iconiță, program, condiții, ordine, stare și regim gratuit/contra cost/la cerere. „De confirmat” păstrează necunoscutele existente. Elementele pot fi disponibile camerelor sau aplicate tuturor categoriilor; inactivarea păstrează asocierile. Nu există ștergere în interfață.
