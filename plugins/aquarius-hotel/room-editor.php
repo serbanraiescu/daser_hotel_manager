@@ -50,7 +50,7 @@ add_action('admin_enqueue_scripts', static function (): void {
 function aq_editor_revision(WP_Post $post): string {
     $meta = [];
     foreach (array_keys(aq_fields($post->post_type)) as $key) $meta[$key] = get_post_meta($post->ID, '_aq_' . $key, true);
-    return hash('sha256', wp_json_encode([$post->post_title, $post->post_content, $post->post_excerpt, $post->post_status, $post->post_modified_gmt, $meta, get_post_meta($post->ID, '_aq_gallery', true), get_post_thumbnail_id($post)]));
+    return hash('sha256', wp_json_encode([$post->post_title, $post->post_content, $post->post_excerpt, $post->post_status, $post->post_modified_gmt, $meta, get_post_meta($post->ID, '_aq_gallery', true), get_post_thumbnail_id($post), get_post_meta($post->ID, '_aq_catalog_selected', true), get_post_meta($post->ID, '_aq_catalog_excluded', true)]));
 }
 function aq_editor_validate(WP_Post $post, array $request) {
     $fail = static fn($message, $tab = 'overview') => new WP_Error('aq_editor_validation', $message, ['tab' => $tab]);
@@ -65,6 +65,7 @@ function aq_editor_validate(WP_Post $post, array $request) {
     $fields = [];
     foreach (aq_fields($post->post_type) as $key => $label) {
         $value = $request['aq'][$key] ?? get_post_meta($post->ID, '_aq_' . $key, true);
+        if (in_array($key, ['amenities', 'features'], true) && get_option('aq_catalog_version') === '1') { $fields[$key] = get_post_meta($post->ID, '_aq_' . $key, true); continue; }
         if (!is_scalar($value)) return $fail('Valoare invalidă: ' . $label);
         $value = in_array($key, ['amenities', 'features'], true) ? sanitize_textarea_field($value) : sanitize_text_field($value);
         if (in_array($key, ['capacity', 'max_adults', 'max_children', 'type_id'], true) && $value !== '' && !ctype_digit($value)) return $fail('Introdu un număr întreg pentru ' . $label . '.', 'capacity');
@@ -102,7 +103,9 @@ function aq_editor_validate(WP_Post $post, array $request) {
     $cover = absint($request['aq_cover'] ?? get_post_thumbnail_id($post));
     if ($cover && (!wp_attachment_is_image($cover) || !current_user_can('edit_post', $cover) || (!in_array($cover, array_column($rows, 'id'), true) && $cover !== (int) get_post_thumbnail_id($post)))) return $fail('Alege fotografia principală din galeria acestei înregistrări.', 'photos');
     foreach (['content', 'excerpt'] as $name) if (isset($request[$name]) && !is_string($request[$name])) return $fail('Descriere invalidă.');
-    return ['post_title' => sanitize_text_field($title), 'post_content' => wp_kses_post($request['content'] ?? $post->post_content), 'post_excerpt' => wp_kses_post($request['excerpt'] ?? $post->post_excerpt), 'post_status' => $status, 'fields' => $fields, 'gallery' => $rows, 'cover' => $cover];
+    $catalog = aq_catalog_room_input($post, $request);
+    if (is_wp_error($catalog)) { $catalog->add_data(['tab' => 'amenities']); return $catalog; }
+    return ['post_title' => sanitize_text_field($title), 'post_content' => wp_kses_post($request['content'] ?? $post->post_content), 'post_excerpt' => wp_kses_post($request['excerpt'] ?? $post->post_excerpt), 'post_status' => $status, 'fields' => $fields, 'gallery' => $rows, 'cover' => $cover, 'catalog' => $catalog];
 }
 function aq_editor_save(int $id, array $request) {
     $post = get_post($id);
@@ -125,6 +128,11 @@ function aq_editor_save(int $id, array $request) {
         if (is_wp_error($updated) || get_post_status($id) !== $data['post_status']) throw new RuntimeException('Salvarea nu a putut fi finalizată. Verifică datele și încearcă din nou.');
         foreach ($data['fields'] as $key => $value) update_post_meta($id, '_aq_' . $key, wp_slash($value));
         update_post_meta($id, '_aq_gallery', wp_slash($data['gallery']));
+        if ($data['catalog'] !== null) {
+            update_post_meta($id, '_aq_catalog_selected', $data['catalog']['selected']);
+            update_post_meta($id, '_aq_catalog_excluded', $data['catalog']['excluded']);
+            if (get_post_meta($id, '_aq_catalog_selected', true) !== $data['catalog']['selected'] || get_post_meta($id, '_aq_catalog_excluded', true) !== $data['catalog']['excluded']) throw new RuntimeException('Selecția nu a fost salvată integral.');
+        }
         if ($data['cover']) set_post_thumbnail($id, $data['cover']); else delete_post_thumbnail($id);
         foreach ($data['fields'] as $key => $value) if ((string) get_post_meta($id, '_aq_' . $key, true) !== $value) throw new RuntimeException('Metadatele nu au fost salvate integral.');
         if (get_post_meta($id, '_aq_gallery', true) !== $data['gallery'] || (int) get_post_thumbnail_id($id) !== $data['cover']) throw new RuntimeException('Galeria nu a fost salvată integral.');
@@ -150,6 +158,7 @@ function aq_editor_recover_input(WP_Post $post, array $request): array {
         }
     }
     if (is_scalar($request['aq_cover'] ?? null)) $input['aq_cover'] = absint($request['aq_cover']);
+    foreach (['aq_catalog_selected', 'aq_catalog_excluded', 'aq_catalog_inherited_selected'] as $key) if (($request['aq_catalog_present'] ?? '') === '1' || is_array($request[$key] ?? null)) $input[$key] = array_values(array_filter(array_slice(is_array($request[$key] ?? null) ? $request[$key] : [], 0, 500), 'is_string'));
     return $input;
 }
 add_action('admin_post_aq_room_editor_save', static function (): void {
@@ -236,9 +245,14 @@ function aq_editor_render(WP_Post $post, array $input = [], array $error = []): 
             foreach ($rows as $i => $row) if (is_array($row)) aq_gallery_row($i, $row, true);
             echo '</div><button type="button" class="button" id="aq-add-photo">Adaugă fotografii din biblioteca Media</button><template id="aq-photo-template">'; aq_gallery_row('__INDEX__', [], true); echo '</template><p class="aq-editor-help">Fotografia principală este afișată când înregistrarea e publicată, chiar dacă nu este bifată în galerie. Eliminarea din galerie nu șterge fișierul Media. Nu încărca documente confidențiale.</p>';
         } elseif ($key === 'amenities') {
-            if ($physical) echo '<p class="aq-editor-help">Dotările comune sunt gestionate la categorie. Aici completezi diferențele confirmate ale camerei.</p>';
-            aq_editor_field($values, $physical ? 'features' : 'amenities', $physical ? 'Dotări și particularități proprii' : 'Dotări confirmate', 'textarea', 'Câte una pe rând.');
-            echo '<a class="button" href="' . esc_url(admin_url('edit.php?post_type=aq_equipment')) . '">Catalog dotări</a>';
+            if (get_option('aq_catalog_version') === '1') {
+                $legacyKey = $physical ? 'features' : 'amenities';
+                echo '<textarea hidden name="aq[' . $legacyKey . ']">' . esc_textarea(get_post_meta($post->ID, '_aq_' . $legacyKey, true)) . '</textarea>';
+                aq_catalog_room_selector($post, $input);
+            } else {
+                echo '<p class="aq-editor-help">Catalogul este în curs de migrare. Datele originale sunt păstrate.</p>';
+                aq_editor_field($values, $physical ? 'features' : 'amenities', 'Dotări existente', 'textarea');
+            }
         } elseif ($key === 'capacity') {
             if (!$physical) { echo '<div class="aq-room-fields">'; aq_editor_field($values, 'capacity', 'Maximum persoane în total', 'number'); aq_editor_field($values, 'max_adults', 'Maximum adulți', 'number'); aq_editor_field($values, 'max_children', 'Maximum copii', 'number'); echo '</div>'; }
             else { $parent = get_post((int) $values['type_id']); if ($parent && $parent->post_type === 'aq_room_type') echo '<p class="aq-editor-help">Capacitatea comercială este gestionată la categorie.</p><a href="' . esc_url(aq_editor_url($parent->ID)) . '">Editează capacitatea categoriei ' . esc_html($parent->post_title) . '</a>'; }

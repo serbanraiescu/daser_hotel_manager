@@ -1,0 +1,4 @@
+lucide-static 1.94.0
+https://www.npmjs.com/package/lucide-static
+https://lucide.dev
+ISC and Feather-derived license notices: LICENSE.txt

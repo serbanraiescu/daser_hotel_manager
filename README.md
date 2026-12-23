@@ -35,6 +35,24 @@ Testul de salvare `tests/editor-wordpress.php` necesită runtime-ul WordPress pr
 
 Verificări de integrare read-only: setează `AQ_WORDPRESS_ROOT` către o instalare izolată cu baza `aquarius_wordpress_demo` și rulează `php tests/admin-wordpress.php` cu mysqli activ. Opțional, `AQ_ADMIN_PREVIEW_DIR` generează preview-uri locale din datele demo, fără salvarea conținutului. Nu folosi această verificare pe hosting sau pe o bază cu date reale.
 
+## Informații hotel — versiunea 1.4.0
+
+Meniul **Aquarius Hotel → Informații hotel** centralizează opt taburi verticale: General, Facilități, Servicii, SPA & Piscină, Restaurant, Fitness, Politici și Bibliotecă iconițe. Toate modificările formularului se salvează împreună; adăugarea/editarea unui element din catalog folosește același buton. Nu necesită WooCommerce. Schimbarea paginii fără salvare afișează avertizarea browserului.
+
+Catalogul păstrează un UUID permanent `aqc-…`, separat de slugul editabil. Elementele au categorie/subcategorie, tip, descriere, iconiță, program, condiții, ordine, stare și regim gratuit/contra cost/la cerere. „De confirmat” păstrează necunoscutele existente. Elementele pot fi disponibile camerelor sau aplicate tuturor categoriilor; inactivarea păstrează asocierile. Nu există ștergere în interfață.
+
+La prima accesare administrativă după instalarea codului se migrează tranzacțional dotările/serviciile și textele existente. Postările și metadatele originale rămân intacte; catalogul păstrează și un snapshot privat al surselor. Migrarea este repetabilă, iar o eroare anulează scrierile și permite reîncercarea. Importul inițial rescanează numai sursele lipsă, fără a înlocui editările catalogului. La revenirea la codul anterior rămân vizibile datele originale; editările ulterioare ale catalogului nu sunt sincronizate înapoi în textele vechi.
+
+Tabul Dotări din editorul camerelor selectează ID-uri din catalog. Camerele fizice moștenesc categoria și păstrează selecții/excluderi proprii. După schimbarea categoriei unei camere, salvează și reîncarcă pentru actualizarea listei moștenite. Galeriile și fotografia principală nu se modifică prin migrare.
+
+Biblioteca include 101 SVG-uri locale Lucide 1.94.0, licențele în `assets/lucide/LICENSE.txt`, filtre tematice, căutare RO/EN, dialog de previzualizare și favorite per administrator, păstrate la salvare. SVG-urile proprii se încarcă doar aici, maximum 128 KB, sunt reduse la forme vectoriale sigure și păstrate în opțiunile pluginului. Uploadul SVG general în Media nu este activat. Pe frontend nu se încarcă biblioteca: sunt incluse inline doar iconițele necesare.
+
+`aq_catalog_export($roomId)`, `aq_catalog_room_items($roomId)` și `aq_catalog_amenity_schema($roomId)` oferă date reutilizabile pentru pagini, filtre și viitoare integrări. Ruta GET `/wp-json/aquarius/v1/hotel-info` exportă identitatea publică, secțiunile confirmate, elementele active și numai iconițele utilizate. Nu exportă snapshoturi, ID-uri interne WP, date fiscale sau valori financiare istorice. Protecțiile existente ale landingului se aplică în continuare rutelor REST. Paginile publicate ale camerelor folosesc catalogul și schema HotelRoom/amenityFeature, fără oferte sau tarife presupuse.
+
+Testare: `AQ_TEST_CATALOG=1` extinde `tests/editor-wordpress.php` cu migrare, salvare, rollback și selecție. Fixture-urile sintetice se generează prin `AQ_EDITOR_PREVIEW_DIR`; `tests/catalog-browser.cjs` le verifică la localhost:4340 pe 1440/768/390 px, cu Playwright/Edge și axe instalate în mediul de dezvoltare. Testele nu trimit emailuri, rezervări sau plăți. Versiunea 1.4.0 include modulul și migrarea; actualizarea în WordPress este aleasă manual de administrator.
+
+Cu `AQ_TEST_CATALOG_UPLOAD=1` se verifică suplimentar un upload multipart real printr-un server PHP temporar, accesibil exclusiv pe loopback și protejat cu un secret efemer. Folosește aceeași bază/prefix de test, se oprește înainte de curățarea fixture-ului și nu intră în ZIP. Verifică stocarea sanitizată, selectarea/favorizarea iconiței, respingerea entităților XML, a fișierelor peste 128 KB și a numelor goale după curățare. SVG-urile XML cu prefix de namespace sunt respinse explicit; formele acceptate trebuie să poată fi afișate inline în HTML.
+
 ## Release
 
 Toate componentele folosesc aceeași versiune de suită. Actualizează `release.json` și câmpul Version din cele patru componente, rulează testele, apoi commit/push și tag `vX.Y.Z`. Workflow-ul validează PHP, testează updaterul și construiește pachetele. La tag, publică un GitHub Release cu patru ZIP-uri și sumele SHA-256. Nu folosi arhiva automată a surselor GitHub pentru update WordPress.

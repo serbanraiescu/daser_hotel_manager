@@ -1,3 +1,14 @@
+# Aquarius 1.4.0 — Informații hotel
+
+- Opt taburi verticale și salvare centralizată, fără dependență WooCommerce.
+- Catalog cu UUID permanent, categorii/subcategorii, regim, program, acces, ordine și activare.
+- Migrare tranzacțională și repetabilă; sursele, textele originale, valorile financiare și galeriile sunt păstrate.
+- Selecție din catalog în editorul camerelor, moștenire din categorie și suplimente/excluderi pentru camere fizice.
+- 101 iconițe Lucide locale, căutare RO/EN, favorite per utilizator și upload SVG cu sanitizare strictă.
+- Test de upload multipart real în baza izolată: stocare, selecție/favorite și respingere sigură; validare explicită pentru nume goale după sanitizare și SVG-uri cu prefix XML.
+- Afișare publică a dotărilor, export REST filtrat și schema HotelRoom/amenityFeature. Fără oferte sau tarife presupuse.
+- Landingul provizoriu și booking-ul își păstrează comportamentul. Toate componentele primesc versiunea suitei 1.4.0; pluginurile de landing și actualizări au doar numărul versiunii schimbat.
+
 # Aquarius 1.3.1
 
 - Corectată înregistrarea paginii ascunse a editorului, independent de meniul și submeniurile WordPress.

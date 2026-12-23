@@ -158,16 +158,26 @@ try {
     aeq(!str_contains($restrictedHtml, 'TEST private other-owner room'), 'Associated list cannot expose another owner private room');
     aeq(!str_contains($restrictedHtml, 'Camera 999'), 'Preview cannot expose inaccessible private gallery');
     wp_set_current_user($admin);
+    if (getenv('AQ_TEST_CATALOG') === '1') require __DIR__ . '/catalog-cases.php';
+    if (getenv('AQ_TEST_CATALOG_UPLOAD') === '1') require __DIR__ . '/catalog-upload-cases.php';
     $output = getenv('AQ_EDITOR_PREVIEW_DIR');
     if ($output) {
         if (!is_dir($output)) mkdir($output, 0777, true);
         $styles = '';
         foreach (['wp-admin/css/common.min.css', 'wp-admin/css/forms.min.css', 'wp-includes/css/buttons.min.css', 'wp-includes/css/dashicons.min.css'] as $file) $styles .= file_get_contents(ABSPATH . $file);
         $styles .= file_get_contents($repo . '/plugins/aquarius-hotel/admin.css') . file_get_contents($repo . '/plugins/aquarius-hotel/room-editor.css');
+        $styles .= file_get_contents($repo . '/plugins/aquarius-hotel/hotel-info.css');
         $styles .= '@font-face{font-family:dashicons;src:url(data:font/woff2;base64,' . base64_encode(file_get_contents(ABSPATH . 'wp-includes/fonts/dashicons.woff2')) . ') format("woff2")}body{background:#f0f0f1;margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.aq-editor{margin:24px;padding:0}.wrap h1{float:none}';
         $scripts = '';
         foreach (['wp-includes/js/jquery/jquery.min.js', 'wp-includes/js/jquery/ui/core.min.js', 'wp-includes/js/jquery/ui/mouse.min.js', 'wp-includes/js/jquery/ui/sortable.min.js'] as $file) $scripts .= '<script>' . file_get_contents(ABSPATH . $file) . '</script>';
-        foreach (['admin.js', 'room-editor.js'] as $file) $scripts .= '<script>' . file_get_contents($repo . '/plugins/aquarius-hotel/' . $file) . '</script>';
+        foreach (['admin.js', 'room-editor.js', 'hotel-info.js'] as $file) $scripts .= '<script>' . file_get_contents($repo . '/plugins/aquarius-hotel/' . $file) . '</script>';
+        if (getenv('AQ_TEST_CATALOG') === '1') {
+            foreach (['hotel-info' => ['tab' => 'general'], 'hotel-item' => ['tab' => 'facilities', 'item' => $balconyUid]] as $label => $query) {
+                $_GET = ['page' => 'aq-hotel-info'] + $query;
+                ob_start(); aq_info_page(); $html = ob_get_clean();
+                file_put_contents($output . '/' . $label . '.html', '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TEST Informații hotel</title><style>' . $styles . '</style></head><body class="wp-admin wp-core-ui"><main>' . $html . '</main>' . $scripts . '</body></html>');
+            }
+        }
         foreach (['category' => $category, 'room' => $room] as $label => $id) {
             ob_start(); aq_editor_render(get_post($id)); $html = ob_get_clean();
             foreach ($ids as $i => $imageId) {

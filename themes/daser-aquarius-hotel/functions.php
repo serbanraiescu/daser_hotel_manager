@@ -31,8 +31,10 @@ function aq_theme_room():void {
     echo '<div class="aq-wp-editor">'.wpautop(wp_kses_post($p->post_content)).'</div>';
     if($type){$facts=[];foreach(['max_adults'=>'Max. adulți','max_children'=>'Max. copii','capacity'=>'Capacitate totală'] as $k=>$label){$v=get_post_meta($type->ID,'_aq_'.$k,true);if($v!==''&&$v!==null)$facts[]=$label.': '.$v;}if($facts)echo '<p>'.esc_html(implode(' · ',$facts)).'</p>';}
     $area=get_post_meta($p->ID,'_aq_area_m2',true);if($area!=='')echo '<p>Suprafață: '.esc_html($area).' m²</p>';
+    if (function_exists('aq_catalog_room_html') && get_option('aq_catalog_version') === '1') { echo aq_catalog_room_html($p->ID); } else {
     $items=preg_split('/\R/',get_post_meta($p->ID,$physical?'_aq_features':'_aq_amenities',true));
     foreach(['equipment'=>'Dotări cameră','service'=>'Servicii incluse'] as $kind=>$label){$list=$kind==='equipment'?$items:[];foreach(get_posts(['post_type'=>$kind==='equipment'?'aq_equipment':'aq_service','post_status'=>'publish','numberposts'=>-1]) as $s){if(!get_post_meta($s->ID,'_aq_enabled',true)||($kind==='service'&&!get_post_meta($s->ID,'_aq_included',true)))continue;$ids=array_map('intval',explode(',',get_post_meta($s->ID,'_aq_type_ids',true)));if(get_post_meta($s->ID,'_aq_all_rooms',true)||in_array($type?->ID,$ids,true))$list[]=$s->post_title;}$list=array_filter(array_unique($list));if($list){echo '<h2>'.esc_html($label).'</h2><ul class="amenity-chips">';foreach($list as $item)echo '<li>'.esc_html($item).'</li>';echo '</ul>';}}
+    }
     if(!$physical){$rooms=get_posts(['post_type'=>'aq_physical_room','post_status'=>'publish','meta_key'=>'_aq_type_id','meta_value'=>$p->ID,'numberposts'=>-1]);if($rooms){echo '<h2>Camere din această categorie</h2><ul>';foreach($rooms as $r)echo '<li><a href="'.esc_url(get_permalink($r)).'">'.esc_html($r->post_title).'</a></li>';echo '</ul>';}}
     echo '<p><a class="button" href="'.esc_url(home_url('/contact/')).'">Contact pentru rezervări</a></p></div></main>';
 }

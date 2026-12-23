@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Aquarius Hotel
  * Description: Administrare hotel, camere, galerii și conținut Aquarius. Versiune de test separată de producție.
- * Version: 1.3.1
+ * Version: 1.4.0
  * Update URI: false
  * Requires PHP: 8.3
  * License: GPL-2.0-or-later
@@ -10,6 +10,7 @@
 defined('ABSPATH') || exit;
 require_once __DIR__ . '/admin-ui.php';
 require_once __DIR__ . '/room-editor.php';
+require_once __DIR__ . '/catalog.php';
 
 function aq_types(): array { return ['aq_room_type'=>'Tipuri de camere','aq_physical_room'=>'Camere fizice','aq_equipment'=>'Dotări cameră','aq_service'=>'Servicii']; }
 add_action('init', function () {
@@ -98,7 +99,7 @@ add_action('save_post',function($id,$post){
     if($post->post_type==='aq_physical_room'&&!empty($clean['number'])&&$post->post_name!==$clean['number'])wp_update_post(['ID'=>$id,'post_name'=>$clean['number']]);
 },10,2);
 
-add_action('admin_menu',function(){add_menu_page('Aquarius Hotel','Aquarius Hotel','manage_options','aquarius-hotel','aq_dashboard','dashicons-building',25);add_submenu_page('aquarius-hotel','Setări generale','Setări generale','manage_options','aquarius-settings','aq_settings_page');add_submenu_page('aquarius-hotel','Prețuri și reguli','Prețuri și reguli','manage_options','aquarius-pricing','aq_pricing_page');add_submenu_page('aquarius-hotel','Import inițial','Import inițial','manage_options','aquarius-import','aq_import_page');});
+add_action('admin_menu',function(){add_menu_page('Aquarius Hotel','Aquarius Hotel','manage_options','aquarius-hotel','aq_dashboard','dashicons-building',25);add_submenu_page('aquarius-hotel','Informații hotel','Informații hotel','manage_options','aq-hotel-info','aq_info_page');add_submenu_page('aquarius-hotel','Prețuri și reguli','Prețuri și reguli','manage_options','aquarius-pricing','aq_pricing_page');add_submenu_page('aquarius-hotel','Import inițial','Import inițial','manage_options','aquarius-import','aq_import_page');});
 function aq_dashboard():void {echo '<div class="wrap"><h1>Aquarius Hotel — test WordPress</h1><p>Website și conținut administrabil fără rebuild. Modulele Astro și Laravel originale sunt păstrate separat.</p><p><strong>Rezervarea online, plata și conturile Laravel nu sunt portate încă. Nu trimitem rezervări în PMS din această versiune.</strong></p><p>Camerele au galerii independente. Blogul folosește Articole și Categorii WordPress. Pentru automatizări n8n se pot folosi endpoint-urile native și parole de aplicație prin HTTPS, cu utilizator cu drepturi minime.</p></div>';}
 function aq_setting_fields():array{return ['name'=>'Numele hotelului','phone'=>'Telefon','email'=>'Email public','address'=>'Adresa hotelului','locality'=>'Localitate','region'=>'Regiune','country'=>'Cod țară','postal_code'=>'Cod poștal','facebook'=>'Facebook HTTPS','instagram'=>'Instagram HTTPS','tiktok'=>'TikTok HTTPS','youtube'=>'YouTube HTTPS','company_name'=>'Societate','company_tax_id'=>'CUI','company_registration_number'=>'Registrul Comerțului','company_registered_office'=>'Sediu social','company_vat_registered'=>'TVA: yes / no / gol pentru neconfirmat'];}
 function aq_settings_page():void {
@@ -124,6 +125,7 @@ function aq_import():void {
     if(get_option('aq_pricing',null)===null)update_option('aq_pricing',$data['pricing']);
     foreach(['rezervare'=>'Rezervare','cont'=>'Cont client'] as $slug=>$title)if(!get_page_by_path($slug))wp_insert_post(['post_type'=>'page','post_name'=>$slug,'post_title'=>$title,'post_status'=>'publish','post_content'=>'<main id="continut" class="section"><div class="container"><h1>'.esc_html($title).'</h1><p>Funcția este în curs de migrare. Această versiune de test nu trimite rezervări și nu procesează plăți.</p><a class="button" href="'.esc_url(home_url('/contact/')).'">Contactează hotelul</a></div></main>']);
     $blog=get_page_by_path('blog');if($blog)update_option('page_for_posts',$blog->ID);
+    if (get_option('aq_catalog_version') === '1') aq_catalog_migrate(true);
     aq_import_galleries();
     update_option('permalink_structure','/blog/%postname%/');flush_rewrite_rules(false);
 }

@@ -1,0 +1,709 @@
+{
+  "lucide-wifi": {
+    "name": "wifi",
+    "label": "Wi-Fi",
+    "keywords": "Wi-Fi internet wireless wifi internet wireless",
+    "group": "camera",
+    "file": "wifi.svg"
+  },
+  "lucide-bed-double": {
+    "name": "bed-double",
+    "label": "Pat",
+    "keywords": "Pat dublu cazare dormitor bed double ",
+    "group": "camera",
+    "file": "bed-double.svg"
+  },
+  "lucide-bed-single": {
+    "name": "bed-single",
+    "label": "Pat",
+    "keywords": "Pat simplu single bed single ",
+    "group": "camera",
+    "file": "bed-single.svg"
+  },
+  "lucide-bed": {
+    "name": "bed",
+    "label": "Pat",
+    "keywords": "Pat dormitor somn bed ",
+    "group": "camera",
+    "file": "bed.svg"
+  },
+  "lucide-lamp": {
+    "name": "lamp",
+    "label": "Lampă",
+    "keywords": "Lampă lumină iluminat lamp ",
+    "group": "camera",
+    "file": "lamp.svg"
+  },
+  "lucide-lamp-desk": {
+    "name": "lamp-desk",
+    "label": "Lampă",
+    "keywords": "Lampă birou lumină lamp desk ",
+    "group": "camera",
+    "file": "lamp-desk.svg"
+  },
+  "lucide-tv": {
+    "name": "tv",
+    "label": "Televizor",
+    "keywords": "Televizor ecran TV tv ",
+    "group": "camera",
+    "file": "tv.svg"
+  },
+  "lucide-air-vent": {
+    "name": "air-vent",
+    "label": "Aer",
+    "keywords": "Aer condiționat climatizare ventilație air vent air conditioning ventilation",
+    "group": "camera",
+    "file": "air-vent.svg"
+  },
+  "lucide-refrigerator": {
+    "name": "refrigerator",
+    "label": "Minibar",
+    "keywords": "Minibar frigider băuturi refrigerator minibar fridge drinks",
+    "group": "camera",
+    "file": "refrigerator.svg"
+  },
+  "lucide-coffee": {
+    "name": "coffee",
+    "label": "Cafea",
+    "keywords": "Cafea ceai aparat coffee ",
+    "group": "restaurant",
+    "file": "coffee.svg"
+  },
+  "lucide-bath": {
+    "name": "bath",
+    "label": "Cadă",
+    "keywords": "Cadă baie relaxare bath ",
+    "group": "spa",
+    "file": "bath.svg"
+  },
+  "lucide-shower-head": {
+    "name": "shower-head",
+    "label": "Duș",
+    "keywords": "Duș baie apă shower head ",
+    "group": "spa",
+    "file": "shower-head.svg"
+  },
+  "lucide-toilet": {
+    "name": "toilet",
+    "label": "Toaletă",
+    "keywords": "Toaletă baie WC toilet ",
+    "group": "camera",
+    "file": "toilet.svg"
+  },
+  "lucide-soap-dispenser-droplet": {
+    "name": "soap-dispenser-droplet",
+    "label": "Săpun",
+    "keywords": "Săpun baie igienă soap dispenser droplet soap hygiene",
+    "group": "camera",
+    "file": "soap-dispenser-droplet.svg"
+  },
+  "lucide-wind": {
+    "name": "wind",
+    "label": "Uscător",
+    "keywords": "Uscător aer vânt wind hair dryer",
+    "group": "camera",
+    "file": "wind.svg"
+  },
+  "lucide-door-open": {
+    "name": "door-open",
+    "label": "Ușă",
+    "keywords": "Ușă intrare acces door open ",
+    "group": "hotel",
+    "file": "door-open.svg"
+  },
+  "lucide-key-round": {
+    "name": "key-round",
+    "label": "Cheie",
+    "keywords": "Cheie acces cameră key round ",
+    "group": "hotel",
+    "file": "key-round.svg"
+  },
+  "lucide-key-square": {
+    "name": "key-square",
+    "label": "Cheie",
+    "keywords": "Cheie acces seif key square ",
+    "group": "hotel",
+    "file": "key-square.svg"
+  },
+  "lucide-lock-keyhole": {
+    "name": "lock-keyhole",
+    "label": "Seif",
+    "keywords": "Seif siguranță încuietoare lock keyhole ",
+    "group": "hotel",
+    "file": "lock-keyhole.svg"
+  },
+  "lucide-vault": {
+    "name": "vault",
+    "label": "Seif",
+    "keywords": "Seif valori siguranță vault safe valuables",
+    "group": "camera",
+    "file": "vault.svg"
+  },
+  "lucide-shirt": {
+    "name": "shirt",
+    "label": "Haine",
+    "keywords": "Haine garderobă halat shirt ",
+    "group": "camera",
+    "file": "shirt.svg"
+  },
+  "lucide-sofa": {
+    "name": "sofa",
+    "label": "Canapea",
+    "keywords": "Canapea living relaxare sofa ",
+    "group": "camera",
+    "file": "sofa.svg"
+  },
+  "lucide-armchair": {
+    "name": "armchair",
+    "label": "Fotoliu",
+    "keywords": "Fotoliu șezut confort armchair ",
+    "group": "camera",
+    "file": "armchair.svg"
+  },
+  "lucide-square-parking": {
+    "name": "square-parking",
+    "label": "Parcare",
+    "keywords": "Parcare automobil auto square parking parking car",
+    "group": "transport",
+    "file": "square-parking.svg"
+  },
+  "lucide-car": {
+    "name": "car",
+    "label": "Automobil",
+    "keywords": "Automobil mașină transport car ",
+    "group": "transport",
+    "file": "car.svg"
+  },
+  "lucide-bus": {
+    "name": "bus",
+    "label": "Autobuz",
+    "keywords": "Autobuz transfer grup bus ",
+    "group": "transport",
+    "file": "bus.svg"
+  },
+  "lucide-plane": {
+    "name": "plane",
+    "label": "Avion",
+    "keywords": "Avion aeroport transfer plane ",
+    "group": "transport",
+    "file": "plane.svg"
+  },
+  "lucide-bike": {
+    "name": "bike",
+    "label": "Bicicletă",
+    "keywords": "Bicicletă ciclism sport bike ",
+    "group": "fitness",
+    "file": "bike.svg"
+  },
+  "lucide-footprints": {
+    "name": "footprints",
+    "label": "Plimbare",
+    "keywords": "Plimbare traseu drumeție footprints ",
+    "group": "fitness",
+    "file": "footprints.svg"
+  },
+  "lucide-dumbbell": {
+    "name": "dumbbell",
+    "label": "Fitness",
+    "keywords": "Fitness sală greutăți sport dumbbell ",
+    "group": "fitness",
+    "file": "dumbbell.svg"
+  },
+  "lucide-activity": {
+    "name": "activity",
+    "label": "Activitate",
+    "keywords": "Activitate sport antrenament activity ",
+    "group": "fitness",
+    "file": "activity.svg"
+  },
+  "lucide-heart-pulse": {
+    "name": "heart-pulse",
+    "label": "Cardio",
+    "keywords": "Cardio puls sănătate sport heart pulse ",
+    "group": "fitness",
+    "file": "heart-pulse.svg"
+  },
+  "lucide-timer": {
+    "name": "timer",
+    "label": "Cronometru",
+    "keywords": "Cronometru antrenament durată timer ",
+    "group": "fitness",
+    "file": "timer.svg"
+  },
+  "lucide-trophy": {
+    "name": "trophy",
+    "label": "Sport",
+    "keywords": "Sport competiție trofeu trophy ",
+    "group": "fitness",
+    "file": "trophy.svg"
+  },
+  "lucide-mountain": {
+    "name": "mountain",
+    "label": "Munte",
+    "keywords": "Munte natură drumeție mountain ",
+    "group": "fitness",
+    "file": "mountain.svg"
+  },
+  "lucide-trees": {
+    "name": "trees",
+    "label": "Pădure",
+    "keywords": "Pădure natură verde trees ",
+    "group": "fitness",
+    "file": "trees.svg"
+  },
+  "lucide-waves": {
+    "name": "waves",
+    "label": "Piscină",
+    "keywords": "Piscină înot apă swimming pool water waves ",
+    "group": "spa",
+    "file": "waves.svg"
+  },
+  "lucide-droplets": {
+    "name": "droplets",
+    "label": "Apă",
+    "keywords": "Apă spa hidratare droplets ",
+    "group": "spa",
+    "file": "droplets.svg"
+  },
+  "lucide-flame": {
+    "name": "flame",
+    "label": "Saună",
+    "keywords": "Saună căldură temperatură flame sauna heat",
+    "group": "spa",
+    "file": "flame.svg"
+  },
+  "lucide-thermometer": {
+    "name": "thermometer",
+    "label": "Temperatură",
+    "keywords": "Temperatură încălzire saună thermometer ",
+    "group": "spa",
+    "file": "thermometer.svg"
+  },
+  "lucide-flower-2": {
+    "name": "flower-2",
+    "label": "Spa",
+    "keywords": "Spa masaj relaxare wellness flower 2 massage wellness spa",
+    "group": "spa",
+    "file": "flower-2.svg"
+  },
+  "lucide-sparkles": {
+    "name": "sparkles",
+    "label": "Îngrijire",
+    "keywords": "Îngrijire curățenie relaxare sparkles ",
+    "group": "spa",
+    "file": "sparkles.svg"
+  },
+  "lucide-sun": {
+    "name": "sun",
+    "label": "Soare",
+    "keywords": "Soare terasă exterior sun ",
+    "group": "spa",
+    "file": "sun.svg"
+  },
+  "lucide-moon": {
+    "name": "moon",
+    "label": "Noapte",
+    "keywords": "Noapte odihnă somn moon ",
+    "group": "camera",
+    "file": "moon.svg"
+  },
+  "lucide-umbrella": {
+    "name": "umbrella",
+    "label": "Umbrelă",
+    "keywords": "Umbrelă exterior terasă umbrella ",
+    "group": "hotel",
+    "file": "umbrella.svg"
+  },
+  "lucide-utensils": {
+    "name": "utensils",
+    "label": "Restaurant",
+    "keywords": "Restaurant masă mâncare utensils ",
+    "group": "restaurant",
+    "file": "utensils.svg"
+  },
+  "lucide-utensils-crossed": {
+    "name": "utensils-crossed",
+    "label": "Restaurant",
+    "keywords": "Restaurant bistro servire utensils crossed ",
+    "group": "restaurant",
+    "file": "utensils-crossed.svg"
+  },
+  "lucide-chef-hat": {
+    "name": "chef-hat",
+    "label": "Bucătărie",
+    "keywords": "Bucătărie bucătar gastronomie chef hat ",
+    "group": "restaurant",
+    "file": "chef-hat.svg"
+  },
+  "lucide-wine": {
+    "name": "wine",
+    "label": "Vin",
+    "keywords": "Vin bar băuturi wine ",
+    "group": "restaurant",
+    "file": "wine.svg"
+  },
+  "lucide-beer": {
+    "name": "beer",
+    "label": "Bere",
+    "keywords": "Bere bar băuturi beer ",
+    "group": "restaurant",
+    "file": "beer.svg"
+  },
+  "lucide-glass-water": {
+    "name": "glass-water",
+    "label": "Apă",
+    "keywords": "Apă pahar băuturi glass water ",
+    "group": "restaurant",
+    "file": "glass-water.svg"
+  },
+  "lucide-martini": {
+    "name": "martini",
+    "label": "Cocktail",
+    "keywords": "Cocktail bar băuturi martini ",
+    "group": "restaurant",
+    "file": "martini.svg"
+  },
+  "lucide-cake": {
+    "name": "cake",
+    "label": "Tort",
+    "keywords": "Tort aniversare desert cake ",
+    "group": "restaurant",
+    "file": "cake.svg"
+  },
+  "lucide-croissant": {
+    "name": "croissant",
+    "label": "Mic",
+    "keywords": "Mic dejun patiserie croissant breakfast pastry",
+    "group": "restaurant",
+    "file": "croissant.svg"
+  },
+  "lucide-salad": {
+    "name": "salad",
+    "label": "Salată",
+    "keywords": "Salată vegetarian legume salad ",
+    "group": "restaurant",
+    "file": "salad.svg"
+  },
+  "lucide-pizza": {
+    "name": "pizza",
+    "label": "Pizza",
+    "keywords": "Pizza mâncare restaurant pizza ",
+    "group": "restaurant",
+    "file": "pizza.svg"
+  },
+  "lucide-fish": {
+    "name": "fish",
+    "label": "Pește",
+    "keywords": "Pește meniu restaurant fish ",
+    "group": "restaurant",
+    "file": "fish.svg"
+  },
+  "lucide-apple": {
+    "name": "apple",
+    "label": "Fructe",
+    "keywords": "Fructe alimentație sănătate apple ",
+    "group": "restaurant",
+    "file": "apple.svg"
+  },
+  "lucide-leaf": {
+    "name": "leaf",
+    "label": "Natură",
+    "keywords": "Natură vegetarian eco leaf ",
+    "group": "restaurant",
+    "file": "leaf.svg"
+  },
+  "lucide-wheat-off": {
+    "name": "wheat-off",
+    "label": "Fără",
+    "keywords": "Fără gluten alimentație wheat off ",
+    "group": "restaurant",
+    "file": "wheat-off.svg"
+  },
+  "lucide-milk-off": {
+    "name": "milk-off",
+    "label": "Fără",
+    "keywords": "Fără lactoză alimentație milk off ",
+    "group": "restaurant",
+    "file": "milk-off.svg"
+  },
+  "lucide-clock": {
+    "name": "clock",
+    "label": "Program",
+    "keywords": "Program orar ore clock ",
+    "group": "hotel",
+    "file": "clock.svg"
+  },
+  "lucide-calendar-days": {
+    "name": "calendar-days",
+    "label": "Calendar",
+    "keywords": "Calendar program rezervări calendar days ",
+    "group": "hotel",
+    "file": "calendar-days.svg"
+  },
+  "lucide-phone": {
+    "name": "phone",
+    "label": "Telefon",
+    "keywords": "Telefon recepție contact phone ",
+    "group": "hotel",
+    "file": "phone.svg"
+  },
+  "lucide-mail": {
+    "name": "mail",
+    "label": "Email",
+    "keywords": "Email poștă contact mail ",
+    "group": "hotel",
+    "file": "mail.svg"
+  },
+  "lucide-map-pin": {
+    "name": "map-pin",
+    "label": "Adresă",
+    "keywords": "Adresă locație hartă map pin ",
+    "group": "hotel",
+    "file": "map-pin.svg"
+  },
+  "lucide-map": {
+    "name": "map",
+    "label": "Hartă",
+    "keywords": "Hartă locație orientare map ",
+    "group": "hotel",
+    "file": "map.svg"
+  },
+  "lucide-building-2": {
+    "name": "building-2",
+    "label": "Hotel",
+    "keywords": "Hotel clădire cazare building 2 ",
+    "group": "hotel",
+    "file": "building-2.svg"
+  },
+  "lucide-concierge-bell": {
+    "name": "concierge-bell",
+    "label": "Recepție",
+    "keywords": "Recepție asistență servicii concierge bell reception assistance",
+    "group": "hotel",
+    "file": "concierge-bell.svg"
+  },
+  "lucide-luggage": {
+    "name": "luggage",
+    "label": "Bagaje",
+    "keywords": "Bagaje depozitare călătorie luggage ",
+    "group": "hotel",
+    "file": "luggage.svg"
+  },
+  "lucide-briefcase-business": {
+    "name": "briefcase-business",
+    "label": "Business",
+    "keywords": "Business afaceri întâlnire briefcase business ",
+    "group": "hotel",
+    "file": "briefcase-business.svg"
+  },
+  "lucide-presentation": {
+    "name": "presentation",
+    "label": "Conferință",
+    "keywords": "Conferință prezentare eveniment presentation ",
+    "group": "hotel",
+    "file": "presentation.svg"
+  },
+  "lucide-printer": {
+    "name": "printer",
+    "label": "Imprimantă",
+    "keywords": "Imprimantă print business printer ",
+    "group": "hotel",
+    "file": "printer.svg"
+  },
+  "lucide-monitor": {
+    "name": "monitor",
+    "label": "Calculator",
+    "keywords": "Calculator monitor birou monitor ",
+    "group": "hotel",
+    "file": "monitor.svg"
+  },
+  "lucide-plug": {
+    "name": "plug",
+    "label": "Priză",
+    "keywords": "Priză energie electricitate plug ",
+    "group": "camera",
+    "file": "plug.svg"
+  },
+  "lucide-usb": {
+    "name": "usb",
+    "label": "USB",
+    "keywords": "USB încărcare tehnologie usb ",
+    "group": "camera",
+    "file": "usb.svg"
+  },
+  "lucide-battery-charging": {
+    "name": "battery-charging",
+    "label": "Încărcare",
+    "keywords": "Încărcare baterie electric battery charging ",
+    "group": "transport",
+    "file": "battery-charging.svg"
+  },
+  "lucide-accessibility": {
+    "name": "accessibility",
+    "label": "Accesibilitate",
+    "keywords": "Accesibilitate mobilitate acces accessibility ",
+    "group": "acces",
+    "file": "accessibility.svg"
+  },
+  "lucide-baby": {
+    "name": "baby",
+    "label": "Bebeluș",
+    "keywords": "Bebeluș pătuț familie copil baby ",
+    "group": "acces",
+    "file": "baby.svg"
+  },
+  "lucide-users": {
+    "name": "users",
+    "label": "Grup",
+    "keywords": "Grup familie persoane users ",
+    "group": "acces",
+    "file": "users.svg"
+  },
+  "lucide-paw-print": {
+    "name": "paw-print",
+    "label": "Animale",
+    "keywords": "Animale companie câine pisică paw print pets dog cat",
+    "group": "acces",
+    "file": "paw-print.svg"
+  },
+  "lucide-cigarette-off": {
+    "name": "cigarette-off",
+    "label": "Fumat",
+    "keywords": "Fumat interzis nefumători cigarette off no smoking",
+    "group": "acces",
+    "file": "cigarette-off.svg"
+  },
+  "lucide-volume-x": {
+    "name": "volume-x",
+    "label": "Liniște",
+    "keywords": "Liniște zgomot odihnă volume x quiet silence",
+    "group": "acces",
+    "file": "volume-x.svg"
+  },
+  "lucide-shield-check": {
+    "name": "shield-check",
+    "label": "Siguranță",
+    "keywords": "Siguranță protecție verificat shield check ",
+    "group": "acces",
+    "file": "shield-check.svg"
+  },
+  "lucide-fire-extinguisher": {
+    "name": "fire-extinguisher",
+    "label": "Stingător",
+    "keywords": "Stingător incendiu siguranță fire extinguisher ",
+    "group": "acces",
+    "file": "fire-extinguisher.svg"
+  },
+  "lucide-badge-info": {
+    "name": "badge-info",
+    "label": "Informații",
+    "keywords": "Informații condiții acces badge info ",
+    "group": "acces",
+    "file": "badge-info.svg"
+  },
+  "lucide-circle-help": {
+    "name": "circle-help",
+    "label": "Ajutor",
+    "keywords": "Ajutor întrebare cerere circle help ",
+    "group": "acces",
+    "file": "circle-help.svg"
+  },
+  "lucide-check": {
+    "name": "check",
+    "label": "Bifat",
+    "keywords": "Bifat inclus disponibil check ",
+    "group": "acces",
+    "file": "check.svg"
+  },
+  "lucide-circle-check": {
+    "name": "circle-check",
+    "label": "Confirmat",
+    "keywords": "Confirmat inclus gratuit circle check ",
+    "group": "acces",
+    "file": "circle-check.svg"
+  },
+  "lucide-wallet": {
+    "name": "wallet",
+    "label": "Plată",
+    "keywords": "Plată cost portofel wallet ",
+    "group": "acces",
+    "file": "wallet.svg"
+  },
+  "lucide-credit-card": {
+    "name": "credit-card",
+    "label": "Card",
+    "keywords": "Card plată cost credit card ",
+    "group": "acces",
+    "file": "credit-card.svg"
+  },
+  "lucide-euro": {
+    "name": "euro",
+    "label": "Monedă",
+    "keywords": "Monedă tarif cost euro ",
+    "group": "acces",
+    "file": "euro.svg"
+  },
+  "lucide-clipboard-list": {
+    "name": "clipboard-list",
+    "label": "Listă",
+    "keywords": "Listă reguli politici clipboard list ",
+    "group": "acces",
+    "file": "clipboard-list.svg"
+  },
+  "lucide-file-text": {
+    "name": "file-text",
+    "label": "Document",
+    "keywords": "Document politici condiții file text ",
+    "group": "acces",
+    "file": "file-text.svg"
+  },
+  "lucide-hand-heart": {
+    "name": "hand-heart",
+    "label": "Asistență",
+    "keywords": "Asistență grijă servicii hand heart ",
+    "group": "hotel",
+    "file": "hand-heart.svg"
+  },
+  "lucide-washing-machine": {
+    "name": "washing-machine",
+    "label": "Spălătorie",
+    "keywords": "Spălătorie rufe curățare washing machine laundry clothes",
+    "group": "hotel",
+    "file": "washing-machine.svg"
+  },
+  "lucide-fan": {
+    "name": "fan",
+    "label": "Ventilator",
+    "keywords": "Ventilator răcorire aer fan ",
+    "group": "camera",
+    "file": "fan.svg"
+  },
+  "lucide-snowflake": {
+    "name": "snowflake",
+    "label": "Răcire",
+    "keywords": "Răcire climatizare frig snowflake ",
+    "group": "camera",
+    "file": "snowflake.svg"
+  },
+  "lucide-fence": {
+    "name": "fence",
+    "label": "Grădină",
+    "keywords": "Grădină exterior acces fence ",
+    "group": "hotel",
+    "file": "fence.svg"
+  },
+  "lucide-sunrise": {
+    "name": "sunrise",
+    "label": "Dimineață",
+    "keywords": "Dimineață mic dejun sunrise ",
+    "group": "restaurant",
+    "file": "sunrise.svg"
+  },
+  "lucide-sunset": {
+    "name": "sunset",
+    "label": "Seară",
+    "keywords": "Seară cină program sunset ",
+    "group": "restaurant",
+    "file": "sunset.svg"
+  }
+}
