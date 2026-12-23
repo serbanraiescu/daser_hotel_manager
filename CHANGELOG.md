@@ -1,3 +1,12 @@
+# Aquarius 1.5.0 — Prețuri și reguli editabile
+
+- Înlocuită pagina de consultare cu cinci taburi verticale și salvare centralizată: tarife camere, copii/adulți, single/avans, taxe/beneficii și check-in/out.
+- Tarife în lei pentru categoriile cu ID-uri Aquarius confirmate, perioadă inclusivă și lista camerelor fizice asociate, fără modificarea inventarului sau a capacităților.
+- Intervalele de vârstă se adaugă și se elimină din formular, cu maximum 20 de reguli, vârste 0–17 ani și fără suprapuneri. Suplimente configurabile pe noapte sau pe sejur.
+- Sume exacte, fără float, cu acceptarea separatorului zecimal virgulă/punct; taxa se editează în lei și se păstrează în bani. Gol și zero rămân distincte.
+- Păstrate datele importate și valorile opțiunilor inactive; copie privată a configurației originale înainte de prima salvare. Validare, drepturi administrator, nonce, controlul conflictelor și rollback la erori.
+- Configurația nu activează rezervări, plăți sau scrieri PMS. Landingul își păstrează comportamentul; toate componentele primesc versiunea suitei 1.5.0.
+
 # Aquarius 1.4.1 — Facilități Aquarius precompletate
 
 - Completare automată a catalogului la prima accesare administrativă după update, cu 41 de definiții documentate și iconițe locale.

@@ -55,6 +55,22 @@ Testare: `AQ_TEST_CATALOG=1` extinde `tests/editor-wordpress.php` cu migrare, sa
 
 Cu `AQ_TEST_CATALOG_UPLOAD=1` se verifică suplimentar un upload multipart real printr-un server PHP temporar, accesibil exclusiv pe loopback și protejat cu un secret efemer. Folosește aceeași bază/prefix de test, se oprește înainte de curățarea fixture-ului și nu intră în ZIP. Verifică stocarea sanitizată, selectarea/favorizarea iconiței, respingerea entităților XML, a fișierelor peste 128 KB și a numelor goale după curățare. SVG-urile XML cu prefix de namespace sunt respinse explicit; formele acceptate trebuie să poată fi afișate inline în HTML.
 
+## Prețuri și reguli — versiunea 1.5.0
+
+**Aquarius Hotel → Prețuri și reguli** este editabil, cu cinci taburi și un singur buton de salvare: Tarife camere, Copii și adulți, Single și avans, Taxe și beneficii, Check-in / Check-out. Formularul este disponibil administratorilor. Nu este necesar WooCommerce.
+
+Tarifele standard se introduc în lei / cameră / noapte, cu perioadă inclusivă. Tabelul citește categoriile existente după ID-urile `aq-room-01`–`aq-room-06` și numerele fizice asociate; nu creează categorii, nu schimbă ID-uri, galerii sau capacități și nu ghicește mapări PMS. Un ID duplicat blochează salvarea. Sumele goale rămân neconfigurate, iar zero înseamnă explicit gratuit. Nu sunt introduse tarife sau procente inițiale.
+
+Intervalele pentru copii folosesc vârste împlinite 0–17 ani, limite incluse, maximum 20 de reguli și fără suprapuneri. Adăugarea/eliminarea se aplică numai la salvare. Suplimentele pentru copii și adultul suplimentar pot fi pe noapte sau o dată pe sejur. Single permite reducere procentuală sau tarif fix. Avansul permite prima noapte, procent, sumă fixă sau fără avans. Valorile introduse în opțiunile inactive sunt păstrate când schimbi modul. Taxa de stațiune are controale separate pentru mod, copii și includere, cu opțiune neconfigurată. Check-in/out folosesc HH:MM; nu se presupune că sunt în aceeași zi.
+
+Sunt acceptate sume cu punct sau virgulă și cel mult două zecimale, fără separatori de mii/exponenți/valori negative. Conversia folosește exclusiv șiruri și întregi. În `aq_pricing`, `resort_tax_cents` rămâne întreg în bani; câmpul din interfață este în lei. Celelalte sume sunt șiruri zecimale canonice. Tarifele WordPress sunt în `room_rates`, indexate după ID-ul permanent al categoriei, cu `amount` și `currency: RON`; `starts_on`/`ends_on` definesc perioada. Înregistrările neasociate și metadatele suplimentare se păstrează. Orice tabel `rooms` importat cu ID-uri Laravel/PMS rămâne nemodificat: nu se deduc mapări între baze.
+
+Prima salvare păstrează exact configurația anterioară în opțiunea privată `aq_pricing_editor_original`, fără autoload. Câmpurile necunoscute ale opțiunii sunt păstrate; `price_source` și identificatorii externi nu sunt editabili aici. Formularul verifică nonce, drepturi, versiunea datelor/inventarului și validează totul înainte de scriere. Salvarea este tranzacțională pe InnoDB și este anulată dacă snapshotul sau configurația nu se păstrează integral. Conflictele cer reîncărcare; erorile de validare păstrează intrările sigure pentru corectare. Datele nu se exportă în API-ul public al facilităților.
+
+Aceasta este administrarea configurației WordPress. Nu implementează calculul ofertelor, încasări, rezervări sau actualizarea tarifelor 5starDesk. Landingul și booking-ul nu sunt modificate. Verificarea cu PMS și activarea comercială rămân etape separate.
+
+`AQ_TEST_PRICING=1` extinde fixture-ul WordPress izolat cu conversii exacte, salvare, păstrarea importului/snapshotului, validare, conflicte și rollback. Împreună cu `AQ_EDITOR_PREVIEW_DIR` generează `pricing.html`; testul browser include formularul la 1440/768/390 px. Toate valorile din fixture sunt sintetice și nu sunt copiate în datele hotelului.
+
 ## Release
 
 Toate componentele folosesc aceeași versiune de suită. Actualizează `release.json` și câmpul Version din cele patru componente, rulează testele, apoi commit/push și tag `vX.Y.Z`. Workflow-ul validează PHP, testează updaterul și construiește pachetele. La tag, publică un GitHub Release cu patru ZIP-uri și sumele SHA-256. Nu folosi arhiva automată a surselor GitHub pentru update WordPress.

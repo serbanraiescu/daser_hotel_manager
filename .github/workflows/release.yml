@@ -21,6 +21,7 @@ jobs:
           node --check plugins/aquarius-hotel/admin.js
           node --check plugins/aquarius-hotel/room-editor.js
           node --check plugins/aquarius-hotel/hotel-info.js
+          node --check plugins/aquarius-hotel/pricing.js
       - name: Build and verify ZIPs
         run: python3 scripts/build.py
   release:

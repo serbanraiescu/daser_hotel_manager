@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Aquarius Hotel
  * Description: Administrare hotel, camere, galerii și conținut Aquarius. Versiune de test separată de producție.
- * Version: 1.4.1
+ * Version: 1.5.0
  * Update URI: false
  * Requires PHP: 8.3
  * License: GPL-2.0-or-later
@@ -12,6 +12,7 @@ require_once __DIR__ . '/admin-ui.php';
 require_once __DIR__ . '/room-editor.php';
 require_once __DIR__ . '/catalog.php';
 require_once __DIR__ . '/catalog-seed.php';
+require_once __DIR__ . '/pricing-editor.php';
 
 function aq_types(): array { return ['aq_room_type'=>'Tipuri de camere','aq_physical_room'=>'Camere fizice','aq_equipment'=>'Dotări cameră','aq_service'=>'Servicii']; }
 add_action('init', function () {
@@ -109,11 +110,8 @@ function aq_settings_page():void {
     if(isset($_POST['aq_settings_nonce'])&&check_admin_referer('aq_settings','aq_settings_nonce')){$candidate=[];$error='';foreach(aq_setting_fields() as $key=>$label){$v=sanitize_text_field(wp_unslash($_POST['settings'][$key]??''));if($key==='email'&&$v&&!is_email($v))$error='Email invalid.';if(in_array($key,['facebook','instagram','tiktok','youtube'],true)&&$v&&(!wp_http_validate_url($v)||wp_parse_url($v,PHP_URL_SCHEME)!=='https'))$error='Link social invalid.';if($key==='company_vat_registered'&&!in_array($v,['','yes','no'],true))$error='Statut TVA invalid.';$candidate[$key]=$v;}if(!$error){update_option('aq_general',$candidate);$s=$candidate;echo '<div class="notice notice-success"><p>Salvat. Datele apar imediat în zonele conectate.</p></div>';}else echo '<div class="notice notice-error"><p>'.esc_html($error).'</p></div>';}
     echo '<div class="wrap"><h1>Setări generale și fiscale</h1><form method="post">';wp_nonce_field('aq_settings','aq_settings_nonce');echo '<table class="form-table">';foreach(aq_setting_fields() as $key=>$label)echo '<tr><th><label for="aq-'.$key.'">'.esc_html($label).'</label></th><td><input class="regular-text" id="aq-'.$key.'" name="settings['.$key.']" value="'.esc_attr($s[$key]??'').'"></td></tr>';echo '</table>';submit_button();echo '</form><p>Logo-ul și favicon-ul: Aspect → Personalizare → Identitatea site-ului.</p></div>';
 }
-function aq_pricing_page():void {
-    if(!current_user_can('manage_options'))return;$p=get_option('aq_pricing',[]);
-    $fields=['checkin_time'=>'Check-in după (HH:MM)','checkout_time'=>'Check-out până la (HH:MM)','resort_tax_cents'=>'Taxă stațiune (bani: 200 = 2 lei)','resort_tax_mode'=>'Taxă: person_night / person_stay / stay','resort_tax_children'=>'Taxă copii (1/0)','resort_tax_included'=>'Taxă deja inclusă (1/0)','loyalty_percent'=>'Reducere fidelitate (%)','single_mode'=>'Single: discount / fixed_price','single_percent'=>'Reducere single (%)','single_amount'=>'Preț fix single (lei)','deposit_mode'=>'Avans: first_night / percent / fixed / none','deposit_percent'=>'Avans (%)','deposit_amount'=>'Avans fix (lei)','cot_inventory'=>'Pătuțuri disponibile'];
-    echo '<div class="wrap"><h1>Prețuri și reguli — configurație importată</h1><p>Vizualizare de verificare. Regulile nu sunt încă utilizate de un motor WordPress de ofertare. Nu activa rezervarea publică înainte de portarea și testarea acestuia.</p><table class="widefat striped">';foreach($fields as $key=>$label)echo '<tr><th>'.esc_html($label).'</th><td>'.esc_html(is_bool($p[$key]??null)?(int)$p[$key]:($p[$key]??'De completat')).'</td></tr>';echo '</table><h2>Reguli copii</h2><pre>'.esc_html(wp_json_encode($p['children']??[],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre></div>';
-}
+function aq_pricing_page():void { aq_pricing_render(); }
+
 function aq_import_page():void {if(!current_user_can('manage_options'))return;echo '<div class="wrap"><h1>Import inițial Aquarius</h1><p>Adaugă numai conținut lipsă. Nu importă conturi, clienți, rezervări sau secrete. Nu suprascrie pagini deja editate.</p>';if(isset($_POST['aq_import_nonce'])&&check_admin_referer('aq_import','aq_import_nonce')){aq_import();echo '<div class="notice notice-success"><p>Import terminat.</p></div>';}echo '<form method="post">';wp_nonce_field('aq_import','aq_import_nonce');submit_button('Importă conținutul inițial');echo '</form></div>';}
 function aq_import():void {
     if(!current_user_can('manage_options'))return;

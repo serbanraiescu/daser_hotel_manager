@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Aquarius — Website în pregătire
  * Description: Landing Aquarius pentru vizitatori. Administratorii autentificați pot vedea și edita site-ul în lucru.
- * Version: 1.4.1
+ * Version: 1.5.0
  * Update URI: false
  * Requires at least: 6.4
  * Requires PHP: 8.0
