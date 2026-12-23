@@ -1,0 +1,118 @@
+<?php
+if (DB_NAME !== 'aquarius_laravel_test' || DB_USER !== 'aquarius_test' || $wpdb->prefix !== 'aq_editor_test_') throw new RuntimeException('Invalid channel fixture');
+$exact = aq_channel_exact_json('{"price":1234.56,"id":12345678901234567890,"name":"literal 12.34"}');
+aeq($exact['price'] === '1234.56' && $exact['id'] === '12345678901234567890' && $exact['name'] === 'literal 12.34', 'PMS JSON preserves decimal money, large IDs and quoted strings exactly');
+aeq(is_wp_error(aq_channel_exact_json('{"price":01}')) && is_wp_error(aq_channel_exact_json(str_repeat('x', 2097153))), 'Malformed or oversized PMS JSON rejected');
+$defaults = aq_channel_defaults(); aeq(count($defaults) === 13 && count(array_unique(array_column($defaults, 'external_id'))) === 13, 'Thirteen explicit owner-confirmed physical IDs load without guessing');
+$types = aq_pricing_types();
+foreach ($defaults as $number => $source) {
+    $found = get_posts(['post_type' => 'aq_physical_room', 'post_status' => ['publish', 'draft', 'private'], 'meta_key' => '_aq_number', 'meta_value' => (string) $number, 'numberposts' => 1]);
+    if (!$found) {
+        $id = wp_insert_post(['post_type' => 'aq_physical_room', 'post_status' => 'draft', 'post_title' => 'TEST Camera ' . $number]);
+        update_post_meta($id, '_aq_number', (string) $number); update_post_meta($id, '_aq_type_id', (string) $types[$source['type']]['id']);
+    }
+}
+function aq_channel_mapping_request(): array {
+    $inventory = aq_channel_inventory(); $types = [];
+    foreach ($inventory['types'] as $stable => $type) {
+        $row = get_option('aq_channel_mappings', [])[$stable] ?? [];
+        $types[$stable] = ['representative_id' => $row['representative_id'] ?? $type['external_id'], 'rate_id' => $row['rate_id'] ?? '', 'calendar_name' => $row['calendar_name'] ?? '', 'confirmed' => !empty($row['confirmed']) ? '1' : ''];
+    }
+    return ['revision' => aq_channel_mapping_revision(), 'mapping_present' => '1', 'confirm_mapping' => '1', 'units' => aq_channel_proposed_units($inventory), 'types' => $types];
+}
+$request = aq_channel_mapping_request(); $units = $request['units'];
+aeq(count(array_filter($units, static fn($u) => $u['external_id'] !== '')) === 13 && get_post_meta($room, '_aq_external_id', true) === '', 'Confirmed physical associations are proposals, not automatic metadata writes');
+$snapshotGallery = get_post_meta($category, '_aq_gallery', true); $snapshotPricing = get_option('aq_pricing'); $snapshotGeneral = get_option('aq_general'); $snapshotText = get_post($room)->post_content;
+$noConfirm = $request; unset($noConfirm['confirm_mapping']);
+aeq(is_wp_error(aq_channel_save_mapping($noConfirm)), 'Physical mapping requires explicit administrative confirmation');
+$bad = $request; $unitIds = array_keys($bad['units']); $bad['units'][$unitIds[1]]['external_id'] = $bad['units'][$unitIds[0]]['external_id'];
+aeq(is_wp_error(aq_channel_save_mapping($bad)), 'Duplicate physical PMS IDs rejected atomically');
+$bad = $request; unset($bad['units'][$unitIds[0]]['external_id']);
+aeq(is_wp_error(aq_channel_save_mapping($bad)), 'Missing field cannot silently erase a PMS ID');
+$block = static fn($value, $object, $key) => $key === '_aq_external_id' ? false : $value;
+add_filter('update_post_metadata', $block, 10, 3);
+aeq(is_wp_error(aq_channel_save_mapping($request)) && get_post_meta($room, '_aq_external_id', true) === '' && get_option('aq_channel_mapping_original', null) === null, 'Failed mapping write rolls back all associations and snapshot');
+remove_filter('update_post_metadata', $block, 10);
+$request['types']['aq-room-01'] = ['representative_id' => '12379', 'rate_id' => '20001', 'calendar_name' => 'TEST calendar deluxe', 'confirmed' => '1'];
+aeq(aq_channel_save_mapping($request) === true, 'Confirmed mappings save without touching gallery data');
+aeq(get_post_meta($room, '_aq_external_id', true) === '12380' && get_post_meta($other, '_aq_external_id', true) === '12379', 'Existing physical room numbers receive the exact confirmed external IDs');
+aeq(aq_channel_effective_mappings()['aq-room-01']['effective_confirmed'] === true && !aq_channel_effective_mappings()['aq-room-02']['effective_confirmed'], 'Only explicitly configured category representatives are effective');
+update_post_meta($room, '_aq_external_id', '12379');
+aeq(!aq_channel_effective_mappings()['aq-room-01']['effective_confirmed'], 'Duplicate IDs introduced outside this page invalidate effective mapping');
+update_post_meta($room, '_aq_external_id', '12380');
+aeq(get_post_meta($category, '_aq_gallery', true) === $snapshotGallery && get_post($room)->post_content === $snapshotText && get_option('aq_pricing') === $snapshotPricing && get_option('aq_general') === $snapshotGeneral, 'Mappings preserve photos, room content, financial settings and general details');
+$bad = aq_channel_mapping_request(); $bad['types']['aq-room-01']['representative_id'] = '12375';
+aeq(is_wp_error(aq_channel_save_mapping($bad)), 'Representative cannot belong to another local category');
+$stale = aq_channel_mapping_request(); update_post_meta($room, '_aq_external_id', '999998');
+aeq(is_wp_error(aq_channel_save_mapping($stale)), 'Concurrent room edits invalidate an old mapping form');
+update_post_meta($room, '_aq_external_id', '12380');
+$originalParent = get_post_meta($other, '_aq_type_id', true); update_post_meta($other, '_aq_type_id', (string) $types['aq-room-02']['id']);
+aeq(!aq_channel_effective_mappings()['aq-room-01']['effective_confirmed'], 'Moving a physical representative invalidates its effective category mapping');
+update_post_meta($other, '_aq_type_id', $originalParent);
+$cached = aq_channel_mapping_request();
+$wpdb->update($wpdb->postmeta, ['meta_value' => '999997'], ['post_id' => $room, 'meta_key' => '_aq_external_id']);
+aeq(is_wp_error(aq_channel_save_mapping($cached)) && get_post_meta($room, '_aq_external_id', true) === '999997', 'Locked mapping save refreshes metadata and detects changes outside its request cache');
+update_post_meta($room, '_aq_external_id', '12380');
+$photoRequest = aq_channel_mapping_request(); $newGallery = get_post_meta($room, '_aq_gallery', true); $newGallery[0]['caption'] = 'TEST galerie editată în paralel'; update_post_meta($room, '_aq_gallery', $newGallery);
+aeq(aq_channel_save_mapping($photoRequest) === true && get_post_meta($room, '_aq_gallery', true) === $newGallery, 'Parallel gallery edits do not conflict with mapping and cannot be overwritten by it');
+$channelConnection = ['revision' => aq_channel_connection_revision(), 'connection_present' => '1', 'read_enabled' => '1', 't' => 'fixture-read-key', 't1' => 'fixture-read-token'];
+aeq(aq_channel_save_connection($channelConnection) === true && aq_channel_keys() === ['t' => 'fixture-read-key', 't1' => 'fixture-read-token'], 'Credential setup round trips through the established OpenSSL implementation');
+$encrypted = get_option('aq_channel_credentials');
+aeq(!str_contains(serialize($encrypted), 'fixture-read-key') && !str_contains(serialize($encrypted), 'fixture-read-token'), 'Credentials are not stored as plaintext options');
+$keep = ['revision' => aq_channel_connection_revision(), 'connection_present' => '1', 'read_enabled' => '1', 't' => '', 't1' => ''];
+aeq(aq_channel_save_connection($keep) === true && get_option('aq_channel_credentials') === $encrypted, 'Blank password fields retain credentials unchanged');
+$corrupt = $encrypted; $corrupt['tag'] = base64_encode(str_repeat('x', 16)); update_option('aq_channel_credentials', $corrupt);
+aeq(is_wp_error(aq_channel_keys()), 'Unreadable credential storage fails closed'); update_option('aq_channel_credentials', $encrypted);
+$oldConnection = $channelConnection; $oldConnection['t'] = 'different-fixture';
+aeq(is_wp_error(aq_channel_save_connection($oldConnection)), 'Stale connection form cannot overwrite saved credentials');
+$zone = new DateTimeZone('Europe/Bucharest'); $today = new DateTimeImmutable('today', $zone);
+$stay = ['checkin' => $today->format('Y-m-d'), 'checkout' => $today->modify('+1 day')->format('Y-m-d'), 'adults' => '2', 'ages' => '5, 9'];
+aeq(aq_channel_stay($stay)['ages'] === [5, 9], 'Diagnostic occupancy is explicit and validated');
+$invalidStay = $stay; $invalidStay['checkin'] = $today->modify('-1 day')->format('Y-m-d'); aeq(is_wp_error(aq_channel_stay($invalidStay)), 'Past diagnostic dates are blocked');
+$invalidStay = $stay; $invalidStay['checkout'] = $today->modify('+300 days')->format('Y-m-d'); aeq(is_wp_error(aq_channel_stay($invalidStay)), 'Provider calendar horizon is respected');
+$invalidStay = $stay; $invalidStay['ages'] = '18'; aeq(is_wp_error(aq_channel_stay($invalidStay)), 'Invalid child ages are blocked before transport');
+$httpMode = 'success'; $calls = [];
+$mock = static function ($pre, $args, $url) use (&$httpMode, &$calls, $stay) {
+    if ($url !== 'https://www.5stardesk.com/apih.php') throw new RuntimeException('Unexpected outbound URL');
+    $body = json_decode($args['body'], true); $calls[] = ['url' => $url, 'method' => $body['actiune'], 'body' => $body, 'args' => $args];
+    if ($httpMode === 'network') return new WP_Error('timeout', 'fixture-read-token must never enter a report');
+    if ($httpMode === 'redirect') return ['response' => ['code' => 302], 'headers' => ['location' => 'https://example.invalid/blocked'], 'body' => 'fixture-read-token'];
+    if ($httpMode === 'reject') return ['response' => ['code' => 200], 'body' => '{"ok":"false","mesaj":"fixture-read-key fixture-read-token"}'];
+    if ($body['actiune'] === 'get_calendar') $raw = '{"ok":true,"moneda":"RON","disp":{"TEST calendar deluxe":{' . wp_json_encode($stay['checkin']) . ':2}},"pret_minim":{"TEST calendar deluxe":{' . wp_json_encode($stay['checkin']) . ':159.75}},"secret_echo":"fixture-read-token"}';
+    else $raw = '{"camere":[{"id_camera":12379,"id_rateplan":20001,"nume_camera":"TEST fixture-read-token deluxe","nume_rateplan":"TEST plan","pret_camera":1234.56,"numar_camere":2,"ocupare_min":4,"ocupare_max":4,"ocupare_max_total":4,"ocupare_standard":2}],"customer_email":"must-not-be-saved@example.invalid"}';
+    return ['response' => ['code' => 200], 'body' => $raw];
+};
+add_filter('pre_http_request', $mock, 10, 3);
+try {
+    $report = aq_channel_diagnose($stay);
+    aeq(count($calls) === 2 && array_column($calls, 'method') === ['get_calendar', 'get_avail'], 'Diagnostics perform only the two documented read actions');
+    aeq($report['offers'][0]['price_cents'] === 123456 && $report['calendar']['days'][0]['from_cents'] === 15975, 'Provider money remains exact through the full transport and normalization path');
+    aeq($report['offers'][0]['grouped'] && $report['offers'][0]['limits']['ocupare_min'] === 4 && $report['offers_status'] === 'success', 'Grouped and occupancy-incompatible offers remain observations, not eligible booking offers');
+    aeq(!str_contains(serialize(get_option('aq_channel_report')), 'fixture-read-token') && !str_contains(serialize(get_option('aq_channel_report')), 'customer_email') && !str_contains(serialize(get_option('aq_channel_log')), 'fixture-read-key'), 'Reports whitelist fields and redact credential echoes; logs contain no keys or customer data');
+    aeq($calls[0]['args']['redirection'] === 0 && $calls[0]['args']['sslverify'] === true && $calls[0]['args']['limit_response_size'] === 2097153 && $calls[0]['args']['timeout'] === 12, 'Transport uses TLS verification, bounded responses, no redirects and finite timeout');
+    aeq($calls[1]['body']['copii'] === '2' && $calls[1]['body']['varste_copii'] === '5,9' && $calls[1]['body']['t'] === 'fixture-read-key', 'Only validated scenario and saved credentials are sent');
+    $beforeCalls = count($calls);
+    aeq(is_wp_error(aq_channel_request('send_booking', [])) && is_wp_error(aq_channel_request('platit', [])) && count($calls) === $beforeCalls, 'Booking and payment methods are unconditionally blocked before HTTP');
+    $httpMode = 'network'; $error = aq_channel_request('get_calendar', $stay);
+    aeq(is_wp_error($error) && !str_contains($error->get_error_message(), 'fixture') && count($calls) === $beforeCalls + 1, 'Timeout is reported safely without automatic retry');
+    $httpMode = 'reject'; $error = aq_channel_request('get_calendar', $stay);
+    aeq(is_wp_error($error) && !str_contains(serialize($error), 'fixture-read'), 'Provider rejection cannot expose returned credentials');
+    $httpMode = 'redirect'; $beforeCalls = count($calls); aeq(is_wp_error(aq_channel_request('get_calendar', $stay)) && count($calls) === $beforeCalls + 1, 'Redirect is refused without forwarding credentials');
+    $httpMode = 'success'; $beforeCalls = count($calls); $channelConnectionOnly = aq_channel_diagnose($stay, false);
+    aeq(count($calls) === $beforeCalls + 1 && $channelConnectionOnly['offers_status'] === 'not_requested', 'Connection test uses only get_calendar');
+    $admin = get_current_user_id(); wp_set_current_user($author); $beforeCalls = count($calls);
+    aeq(is_wp_error(aq_channel_diagnose($stay)) && is_wp_error(aq_channel_save_mapping(aq_channel_mapping_request())) && is_wp_error(aq_channel_save_connection($keep)) && count($calls) === $beforeCalls, 'Non-administrators cannot configure or query the provider'); wp_set_current_user($admin);
+    update_option('aq_channel_connection', ['read_enabled' => false]); $beforeCalls = count($calls);
+    aeq(is_wp_error(aq_channel_request('get_calendar', $stay)) && count($calls) === $beforeCalls, 'Disabled read mode performs no external calls');
+    update_option('aq_channel_connection', ['read_enabled' => true]); $report = aq_channel_diagnose($stay);
+} finally { remove_filter('pre_http_request', $mock, 10); }
+aeq(get_option('aq_pricing') === $snapshotPricing && get_post_meta($category, '_aq_gallery', true) === $snapshotGallery, 'Provider diagnostics never import local prices or change photos');
+$_GET = ['page' => 'aq-channel']; ob_start(); aq_channel_page(); $channelHtml = ob_get_clean();
+aeq(substr_count($channelHtml, 'data-channel-tab=') === 4 && str_contains($channelHtml, 'name="aq_channel_connection_nonce"') && str_contains($channelHtml, 'name="aq_channel_mapping_nonce"'), 'Four admin tabs and separate nonce-protected operations render');
+aeq(!str_contains($channelHtml, 'fixture-read-key') && !str_contains($channelHtml, 'fixture-read-token') && str_contains($channelHtml, 'value="" autocomplete="new-password"'), 'Saved credentials never rehydrate into form HTML or reports');
+$recovery = aq_channel_recover_mapping(['t' => 'fixture-read-key', 'aq_channel_mapping_nonce' => 'DO-NOT-STORE', 'units' => [$room => ['type' => 'aq-room-01', 'external_id' => ['bad']]], 'types' => ['aq-room-01' => ['representative_id' => '12379', 'rate_id' => '20001', 'calendar_name' => 'TEST fixture-read-token']]]);
+aeq(!isset($recovery['t'], $recovery['aq_channel_mapping_nonce'], $recovery['units'][$room]['external_id']) && !str_contains(serialize($recovery), 'fixture-read-token'), 'Mapping recovery excludes credentials, nonce and malformed IDs, and redacts echoed secrets');
+$pagenow = 'admin.php'; $plugin_page = 'aq-channel'; $typenow = ''; $parent_file = '';
+$hook = get_plugin_page_hook($plugin_page, $pagenow);
+aeq($hook && has_action($hook, 'aq_channel_page') !== false && user_can_access_admin_page(), 'Channel manager route is registered after its WordPress parent menu');
+unset($plugin_page); $pagenow = 'index.php';

@@ -1,3 +1,12 @@
+# Aquarius 1.6.0 — Channel manager 5starDesk, citire și asocieri
+
+- Pagină administrativă cu Conexiune, Categorii, Camere fizice și Verificare. Cheile se introduc manual; cele salvate sunt criptate prin OpenSSL AES-256-GCM și nu sunt afișate sau importate din Laravel/PDF.
+- Propuneri pentru cele 13 ID-uri fizice confirmate anterior în proiect, fără aplicare automată. Asocierile se salvează explicit, cu verificarea inventarului, ID-urilor duplicate, categoriilor și reprezentanților.
+- Verificare manuală prin get_calendar și get_avail, endpoint fix HTTPS, fără redirecturi/retry și cu răspuns limitat. Parsare exactă a banilor și ID-urilor, rapoarte private cu whitelist și jurnal tehnic fără chei/răspunsuri brute.
+- Stocul grupat și camerele neobservate sunt semnalizate fără a însuma oferte sau a garanta atribuirea unui număr fizic. Tarifele, planurile și capacitățile observate nu se importă automat.
+- Salvări protejate de nonce, drepturi administrator, versiune formular, lock/tranzacție și snapshot privat. Modificările paralele ale galeriilor sunt păstrate.
+- Scrierile PMS, rezervările și plățile rămân neimplementate/blocate. Landingul își păstrează comportamentul; toate componentele primesc versiunea suitei 1.6.0.
+
 # Aquarius 1.5.0 — Prețuri și reguli editabile
 
 - Înlocuită pagina de consultare cu cinci taburi verticale și salvare centralizată: tarife camere, copii/adulți, single/avans, taxe/beneficii și check-in/out.

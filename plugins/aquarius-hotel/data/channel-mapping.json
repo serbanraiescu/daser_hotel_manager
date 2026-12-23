@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "source": "Asocierile fizice confirmate de proprietar, preluate din inventarul proiectului. Nu reprezintă ID-uri de categorie deduse sau o garanție de atribuire fizică prin API.",
+  "rooms": [
+    {
+      "number": "101",
+      "type": "aq-room-01",
+      "external_id": "12379"
+    },
+    {
+      "number": "102",
+      "type": "aq-room-01",
+      "external_id": "12380"
+    },
+    {
+      "number": "103",
+      "type": "aq-room-02",
+      "external_id": "12381"
+    },
+    {
+      "number": "104",
+      "type": "aq-room-02",
+      "external_id": "12382"
+    },
+    {
+      "number": "105",
+      "type": "aq-room-02",
+      "external_id": "12383"
+    },
+    {
+      "number": "106",
+      "type": "aq-room-05",
+      "external_id": "12377"
+    },
+    {
+      "number": "201",
+      "type": "aq-room-04",
+      "external_id": "12387"
+    },
+    {
+      "number": "202",
+      "type": "aq-room-03",
+      "external_id": "12384"
+    },
+    {
+      "number": "203",
+      "type": "aq-room-03",
+      "external_id": "12385"
+    },
+    {
+      "number": "204",
+      "type": "aq-room-03",
+      "external_id": "12386"
+    },
+    {
+      "number": "205",
+      "type": "aq-room-05",
+      "external_id": "12378"
+    },
+    {
+      "number": "206",
+      "type": "aq-room-06",
+      "external_id": "12375"
+    },
+    {
+      "number": "207",
+      "type": "aq-room-06",
+      "external_id": "12376"
+    }
+  ]
+}

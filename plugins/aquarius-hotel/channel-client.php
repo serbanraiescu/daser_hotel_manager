@@ -1,0 +1,126 @@
+<?php
+defined('ABSPATH') || exit;
+function aq_channel_exact_json(string $raw) {
+    if (strlen($raw) > 2097152 || !json_validate($raw, 64)) return new WP_Error('aq_channel_response', 'Răspuns 5starDesk invalid sau prea mare.');
+    $exact = preg_replace_callback('/"(?:[^"\\\\]|\\\\.)*"(*SKIP)(*F)|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/', static fn($m) => '"' . $m[0] . '"', $raw);
+    try { $data = json_decode($exact, true, 64, JSON_THROW_ON_ERROR); } catch (Throwable $e) { return new WP_Error('aq_channel_response', 'Răspuns 5starDesk invalid.'); }
+    return is_array($data) ? $data : new WP_Error('aq_channel_response', 'Răspuns 5starDesk invalid.');
+}
+function aq_channel_stay(array $input) {
+    $zone = new DateTimeZone('Europe/Bucharest'); $today = new DateTimeImmutable('today', $zone); $dates = [];
+    foreach (['checkin', 'checkout'] as $key) {
+        $value = $input[$key] ?? null; $date = is_string($value) ? DateTimeImmutable::createFromFormat('!Y-m-d', $value, $zone) : false;
+        if (!$date || $date->format('Y-m-d') !== $value) return new WP_Error('aq_channel_dates', 'Alege date calendaristice valide pentru verificare.');
+        $dates[$key] = $date;
+    }
+    if ($dates['checkin'] < $today || $dates['checkout'] <= $dates['checkin'] || $dates['checkout'] > $today->modify('+299 days')) return new WP_Error('aq_channel_dates', 'Intervalul trebuie să fie în viitor, în limita celor 300 de zile ale calendarului.');
+    $adults = aq_pricing_integer($input['adults'] ?? '2', 20); if (is_wp_error($adults) || $adults === null || $adults < 1) return new WP_Error('aq_channel_people', 'Alege între 1 și 20 de adulți pentru scenariul de verificare.');
+    $ages = $input['ages'] ?? ''; if (!is_string($ages) || strlen($ages) > 100) return new WP_Error('aq_channel_people', 'Vârstele copiilor trebuie separate prin virgulă.');
+    $children = [];
+    foreach (trim($ages) === '' ? [] : explode(',', $ages) as $age) { $value = aq_pricing_integer(trim($age), 17); if (is_wp_error($value) || $value === null) return new WP_Error('aq_channel_people', 'Vârstele copiilor trebuie să fie între 0 și 17 ani.'); $children[] = $value; }
+    if (count($children) > 20) return new WP_Error('aq_channel_people', 'Scenariul permite maximum 20 de copii.');
+    return ['checkin' => $input['checkin'], 'checkout' => $input['checkout'], 'adults' => $adults, 'ages' => $children];
+}
+function aq_channel_log(string $method, string $code, int $duration): void {
+    $rows = (array) get_option('aq_channel_log', []);
+    $rows[] = ['method' => $method, 'code' => $code, 'duration_ms' => $duration, 'at' => gmdate('c')];
+    update_option('aq_channel_log', array_slice($rows, -20), false);
+}
+function aq_channel_request(string $method, array $payload) {
+    if (!current_user_can('manage_options')) return new WP_Error('aq_channel_access', 'Acces interzis.');
+    if (!in_array($method, ['get_calendar', 'get_avail'], true)) return new WP_Error('aq_channel_readonly', 'Această integrare permite numai citirea calendarului și a ofertelor.');
+    if (empty(get_option('aq_channel_connection', [])['read_enabled'])) return new WP_Error('aq_channel_disabled', 'Activează verificările de citire în fila Conexiune.');
+    $stay = aq_channel_stay(['checkin' => $payload['checkin'] ?? '', 'checkout' => $payload['checkout'] ?? '', 'adults' => $payload['adulti'] ?? '2', 'ages' => $payload['varste_copii'] ?? '']);
+    if (is_wp_error($stay)) return $stay;
+    $keys = aq_channel_keys(); if (is_wp_error($keys)) return $keys;
+    if (!is_string($keys['t'] ?? null) || !is_string($keys['t1'] ?? null) || !$keys['t'] || !$keys['t1']) return new WP_Error('aq_channel_keys', 'Configurează ambele chei în fila Conexiune.');
+    $body = ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout']];
+    if ($method === 'get_avail') $body += ['adulti' => (string) $stay['adults'], 'copii' => (string) count($stay['ages']), 'varste_copii' => implode(',', $stay['ages'])];
+    $body += ['t' => $keys['t'], 't1' => $keys['t1'], 'actiune' => $method];
+    $endpoint = 'https://www.5stardesk.com/apih.php';
+    $curl = static function ($handle, $args, $url) use ($endpoint): void { if ($url === $endpoint && function_exists('curl_setopt')) curl_setopt($handle, CURLOPT_CONNECTTIMEOUT, 3); };
+    $started = hrtime(true); add_action('http_api_curl', $curl, 10, 3);
+    try {
+        $response = wp_safe_remote_post($endpoint, ['headers' => ['Content-Type' => 'application/json', 'Accept' => 'application/json'], 'body' => wp_json_encode($body), 'data_format' => 'body', 'timeout' => 12, 'redirection' => 0, 'sslverify' => true, 'limit_response_size' => 2097153]);
+    } catch (Throwable $e) { $response = new WP_Error('aq_channel_network', 'Conexiune neconfirmată.'); }
+    finally { remove_action('http_api_curl', $curl, 10); }
+    $duration = intdiv(hrtime(true) - $started, 1000000); $code = 'success';
+    if (is_wp_error($response)) { $code = 'network_error'; $data = new WP_Error('aq_channel_network', 'Conexiunea cu 5starDesk nu a putut fi confirmată. Nu s-a retrimis cererea.'); }
+    elseif (wp_remote_retrieve_response_code($response) < 200 || wp_remote_retrieve_response_code($response) >= 300) { $code = in_array(wp_remote_retrieve_response_code($response), [401, 403], true) ? 'authentication_error' : 'http_error'; $data = new WP_Error('aq_channel_http', '5starDesk nu a acceptat verificarea. Verifică accesul și configurația contului.'); }
+    else {
+        $data = aq_channel_exact_json(wp_remote_retrieve_body($response));
+        if (is_wp_error($data)) $code = 'invalid_response';
+        elseif ((array_key_exists('ok', $data) && !in_array($data['ok'], [true, false, 'true', 'false'], true)) || in_array($data['ok'] ?? null, [false, 'false'], true) || ($method === 'get_calendar' && !in_array($data['ok'] ?? null, [true, 'true'], true))) { $code = 'pms_rejected'; $data = new WP_Error('aq_channel_rejected', 'Verificarea nu a fost acceptată de 5starDesk. Nu s-au importat modificări.'); }
+    }
+    aq_channel_log($method, $code, $duration);
+    return $data;
+}
+function aq_channel_count($value, int $max = 10000) {
+    if (!is_string($value) || !preg_match('/^[0-9]{1,6}$/D', $value) || (int) $value > $max) return new WP_Error('aq_channel_response', 'Valoare numerică 5starDesk invalidă.');
+    return (int) $value;
+}
+function aq_channel_calendar(array $data, array $stay) {
+    if (!is_array($data['disp'] ?? null) || !is_array($data['pret_minim'] ?? null) || !is_string($data['moneda'] ?? null) || !preg_match('/^[A-Z]{3}$/D', $data['moneda']) || count($data['disp']) > 100) return new WP_Error('aq_channel_calendar', 'Structura calendarului nu corespunde contractului cunoscut.');
+    $days = []; $names = [];
+    foreach ($data['disp'] as $name => $dates) {
+        if (!is_string($name) || strlen($name) > 512 || !is_array($dates)) return new WP_Error('aq_channel_calendar', 'Calendar invalid.');
+        $names[] = sanitize_text_field($name);
+        foreach ($dates as $date => $count) {
+            if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) return new WP_Error('aq_channel_calendar', 'Dată invalidă în calendar.');
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+            if (!$parsed || $parsed->format('Y-m-d') !== $date) return new WP_Error('aq_channel_calendar', 'Dată invalidă în calendar.');
+            if ($date < $stay['checkin'] || $date >= $stay['checkout']) continue;
+            $available = aq_channel_count($count); if (is_wp_error($available)) return $available;
+            $raw = $data['pret_minim'][$name][$date] ?? null;
+            $price = $raw === null ? null : aq_pricing_cents($raw); if (is_wp_error($price)) return $price;
+            $days[] = ['name' => sanitize_text_field($name), 'date' => $date, 'available' => $available, 'from_cents' => $price];
+            if (count($days) > 10000) return new WP_Error('aq_channel_calendar', 'Calendar prea mare pentru această verificare.');
+        }
+    }
+    return ['currency' => $data['moneda'], 'names' => array_values(array_unique($names)), 'days' => $days];
+}
+function aq_channel_offers(array $data) {
+    if (!is_array($data['camere'] ?? null) || count($data['camere']) > 500) return new WP_Error('aq_channel_offers', 'Structura ofertelor nu corespunde contractului cunoscut.');
+    $rows = []; $seen = [];
+    foreach ($data['camere'] as $row) {
+        if (!is_array($row)) return new WP_Error('aq_channel_offers', 'Ofertă invalidă.');
+        $id = aq_channel_id($row['id_camera'] ?? null, false); $rate = aq_channel_id($row['id_rateplan'] ?? null, false);
+        $price = aq_pricing_cents($row['pret_camera'] ?? null); $count = aq_channel_count($row['numar_camere'] ?? null);
+        if (is_wp_error($id) || is_wp_error($rate) || is_wp_error($price) || $price === null || is_wp_error($count) || !is_string($row['nume_camera'] ?? null) || !is_string($row['nume_rateplan'] ?? null) || strlen($row['nume_camera']) > 512 || strlen($row['nume_rateplan']) > 512) return new WP_Error('aq_channel_offers', 'Ofertă invalidă.');
+        $key = $id . ':' . $rate; if (isset($seen[$key])) return new WP_Error('aq_channel_offers', 'Răspuns ambiguu: aceeași ofertă apare de mai multe ori.'); $seen[$key] = true;
+        $limits = [];
+        foreach (['ocupare_min', 'ocupare_max', 'ocupare_max_total', 'ocupare_standard'] as $field) { $value = aq_channel_count($row[$field] ?? null, 100); if (is_wp_error($value) || ($field !== 'ocupare_min' && $value < 1)) return new WP_Error('aq_channel_offers', 'Limite de ocupare invalide în răspuns.'); $limits[$field] = $value; }
+        $rows[] = ['id' => $id, 'rate_id' => $rate, 'name' => sanitize_text_field($row['nume_camera']), 'rate_name' => sanitize_text_field($row['nume_rateplan']), 'price_cents' => $price, 'count' => $count, 'grouped' => $count > 1, 'limits' => $limits];
+    }
+    return $rows;
+}
+function aq_channel_effective_mappings(): array {
+    $inventory = aq_channel_inventory(); if (is_wp_error($inventory)) return [];
+    $frequency = []; foreach ($inventory['units'] as $unit) if ($unit['external_id'] !== '') $frequency[$unit['external_id']] = ($frequency[$unit['external_id']] ?? 0) + 1;
+    $result = (array) get_option('aq_channel_mappings', []);
+    foreach ($result as $stable => &$mapping) {
+        if (!is_array($mapping)) { $mapping = ['effective_confirmed' => false]; continue; }
+        $ids = []; foreach ($inventory['units'] as $unit) if ($unit['type'] === $stable && $unit['external_id'] !== '') $ids[] = $unit['external_id'];
+        $mapping['effective_confirmed'] = !empty($mapping['confirmed']) && isset($inventory['types'][$stable]) && ($frequency[$mapping['representative_id'] ?? ''] ?? 0) === 1 && $inventory['types'][$stable]['external_id'] === ($mapping['representative_id'] ?? '') && in_array($mapping['representative_id'] ?? '', $ids, true) && !empty($mapping['calendar_name']) && !empty($mapping['rate_id']);
+    } unset($mapping);
+    return $result;
+}
+function aq_channel_diagnose(array $input, bool $offers = true) {
+    if (!current_user_can('manage_options')) return new WP_Error('aq_channel_access', 'Acces interzis.');
+    $stay = aq_channel_stay($input); if (is_wp_error($stay)) return $stay;
+    $report = ['at' => gmdate('c'), 'revision' => aq_channel_revision(), 'stay' => $stay, 'read_only' => true, 'calendar' => null, 'offers' => [], 'calendar_status' => 'pending', 'offers_status' => $offers ? 'pending' : 'not_requested'];
+    $calendar = aq_channel_request('get_calendar', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout']]);
+    if (!is_wp_error($calendar)) $calendar = aq_channel_calendar($calendar, $stay);
+    if (is_wp_error($calendar)) $report['calendar_status'] = $calendar->get_error_code();
+    else { $report['calendar_status'] = 'success'; $report['calendar'] = $calendar; }
+    if ($offers) {
+        $data = aq_channel_request('get_avail', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout'], 'adulti' => (string) $stay['adults'], 'varste_copii' => implode(',', $stay['ages'])]);
+        if (!is_wp_error($data)) $data = aq_channel_offers($data);
+        if (is_wp_error($data)) $report['offers_status'] = $data->get_error_code(); else { $report['offers_status'] = 'success'; $report['offers'] = $data; }
+    }
+    $keys = aq_channel_keys();
+    if (!is_wp_error($keys)) array_walk_recursive($report, static function (&$value) use ($keys): void { if (is_string($value)) foreach (array_filter($keys, 'is_string') as $secret) if ($secret !== '') $value = str_replace($secret, '[REDACTED]', $value); });
+    // Store only the whitelist above: never raw responses, submitted credentials or provider error messages.
+    update_option('aq_channel_report', $report, false);
+    return $report;
+}

@@ -71,6 +71,20 @@ Aceasta este administrarea configurației WordPress. Nu implementează calculul 
 
 `AQ_TEST_PRICING=1` extinde fixture-ul WordPress izolat cu conversii exacte, salvare, păstrarea importului/snapshotului, validare, conflicte și rollback. Împreună cu `AQ_EDITOR_PREVIEW_DIR` generează `pricing.html`; testul browser include formularul la 1440/768/390 px. Toate valorile din fixture sunt sintetice și nu sunt copiate în datele hotelului.
 
+## Channel manager — versiunea 1.6.0
+
+**Aquarius Hotel → Channel manager** pregătește conexiunea 5starDesk și asocierile, în mod de citire. Fila Conexiune permite introducerea manuală a cheilor și activarea verificărilor; salvarea nu face apeluri externe. Câmpurile parolelor rămân goale pentru păstrarea cheilor. Nicio cheie nu este preluată automat din PDF, Laravel sau backupuri.
+
+Cele 13 ID-uri fizice confirmate în proiect apar ca propuneri în fila Camere fizice. Se aplică numai după verificarea și confirmarea explicită a formularului. Categoria comercială rămâne distinctă de unitatea fizică și de reprezentantul/planul returnat în API. Asocierile sunt separate de galerii și nu modifică tarifele, capacitățile, conținutul camerelor sau inventarul. Un formular de cameră deschis înainte de modificarea ID-ului extern poate cere reîncărcare la salvare; fișierele Media nu se șterg.
+
+Testează mai întâi conexiunea, apoi citește calendarul și ofertele pentru un scenariu explicit. Numele de calendar și planurile observate apar ca sugestii pentru asocierea categoriilor. Rezultatele sunt private și istorice; schimbarea configurației cere o nouă verificare. Absența unui ID dintr-o interogare nu îl dezactivează. Stocurile grupate nu se însumează și nu garantează selectarea unei camere fizice exacte. Nu există cron, sincronizare automată sau endpoint public de disponibilitate în acest modul.
+
+Integrarea poate executa numai `get_calendar` și `get_avail`; `send_booking` și `platit` sunt blocate necondiționat înainte de HTTP. Endpointul este fix, HTTPS/TLS verificat, fără redirecturi sau retry automat, timeout total 12 secunde per apel, limită răspuns 2 MB. Un diagnostic complet face maximum două apeluri. Nu există import automat de tarife/capacități, scrieri de prețuri în PMS sau activare a booking-ului/plăților.
+
+Cheile sunt păstrate fără autoload, criptate cu implementarea OpenSSL AES-256-GCM, cu cheie derivată prin HKDF din salturile WordPress și contextul site-ului. Schimbarea salturilor sau mutarea fără configurația privată necesită reintroducerea cheilor. Alternativ se pot defini `DASER_AQUARIUS_5STAR_T` și `DASER_AQUARIUS_5STAR_T1` în configurația privată; câmpurile respective devin ne-editabile în panou. Nu include aceste valori în repository sau în frontend. Rapoartele folosesc whitelist și redacție a ecourilor cheilor; jurnalul reține numai metodă/cod/durată/dată, maximum 20 de intrări. Detalii: [Channel manager](docs/CHANNEL_MANAGER.md).
+
+`AQ_TEST_CHANNEL=1` extinde fixture-ul WordPress cu teste de asocieri, păstrarea galeriilor/tarifelor, conflicte, rollback, stocarea cheilor, transport HTTP simulat, metode de scriere blocate și normalizarea răspunsurilor. Nu folosește chei reale și nu interoghează contul 5starDesk. `AQ_EDITOR_PREVIEW_DIR` produce `channel.html` pentru verificarea interfeței la 1440/768/390 px.
+
 ## Release
 
 Toate componentele folosesc aceeași versiune de suită. Actualizează `release.json` și câmpul Version din cele patru componente, rulează testele, apoi commit/push și tag `vX.Y.Z`. Workflow-ul validează PHP, testează updaterul și construiește pachetele. La tag, publică un GitHub Release cu patru ZIP-uri și sumele SHA-256. Nu folosi arhiva automată a surselor GitHub pentru update WordPress.

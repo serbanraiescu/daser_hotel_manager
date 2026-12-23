@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
     try {
         for (const width of [1440, 768, 390]) {
             await page.setViewportSize({ width, height: 1000 });
-            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing']) {
+            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel']) {
                 await page.goto('http://127.0.0.1:4340/' + file + '.html');
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, file + ' horizontal overflow at ' + width);
                 if (file.startsWith('hotel-')) {
@@ -75,6 +75,26 @@ const assert = require('node:assert/strict');
                     assert(await page.locator('#aq-pricing-panel-payment').isVisible());
                     await page.locator('[name="pricing[deposit_percent]"]').fill('25');
                     await page.locator('[data-pricing-tab="rates"]').click();
+                } else if (file === 'channel') {
+                    for (const tab of ['connection', 'categories', 'physical', 'check']) {
+                        await page.locator('[data-channel-tab="' + tab + '"]').click();
+                        assert(await page.locator('#aq-channel-panel-' + tab).isVisible());
+                    }
+                    assert.equal(await page.locator('input[name="t"]').inputValue(), '');
+                    assert.equal(await page.locator('input[name="t1"]').inputValue(), '');
+                    const owners = await page.evaluate(() => {
+                        const names = id => [...document.getElementById(id).elements].map(input => input.name);
+                        return { connection: names('aq-channel-connection-form'), mapping: names('aq-channel-mapping-form'), read: names('aq-channel-read-form') };
+                    });
+                    assert(owners.connection.includes('t') && !owners.mapping.includes('t') && !owners.read.includes('t'));
+                    assert(owners.mapping.some(name => name.startsWith('units[')) && !owners.read.some(name => name.startsWith('units[')));
+                    await page.locator('[data-channel-tab="physical"]').click();
+                    assert.equal(await page.evaluate(() => document.getElementById('aq-channel-mapping-form').reportValidity()), false);
+                    await page.locator('[name="confirm_mapping"]').check();
+                    assert.equal(await page.evaluate(() => document.getElementById('aq-channel-mapping-form').reportValidity()), true);
+                    await page.locator('[data-channel-tab="check"]').click();
+                    assert((await page.locator('#aq-channel-panel-check').innerText()).includes('grupat'));
+                    assert.equal((await page.content()).includes('fixture-read-token'), false);
                 } else {
                     await page.locator('[role="tab"]').filter({ hasText: 'Dotări' }).click();
                     await page.locator('.aq-room-catalog-search').fill('NO SUCH TEST ELEMENT');
@@ -91,6 +111,6 @@ const assert = require('node:assert/strict');
         }
         assert.deepEqual(errors, []);
         fs.writeFileSync(path.join(output, 'browser-audit.json'), JSON.stringify({ errors, results }, null, 2));
-        console.log('15 responsive browser scenarios passed: tabs, catalog icons/search/room selector, editable pricing/child rows/conditional fields; no serious/critical axe violations.');
+        console.log('18 responsive browser scenarios passed: catalog, rooms, pricing and channel mapping/forms/secret masking; no serious/critical axe violations.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
