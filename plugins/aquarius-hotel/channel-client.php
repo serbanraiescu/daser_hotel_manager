@@ -21,9 +21,9 @@ function aq_channel_stay(array $input) {
     if (count($children) > 20) return new WP_Error('aq_channel_people', 'Scenariul permite maximum 20 de copii.');
     return ['checkin' => $input['checkin'], 'checkout' => $input['checkout'], 'adults' => $adults, 'ages' => $children];
 }
-function aq_channel_log(string $method, string $code, int $duration): void {
+function aq_channel_log(string $method, string $code, int $duration, string $phase = 'http'): void {
     $rows = (array) get_option('aq_channel_log', []);
-    $rows[] = ['method' => $method, 'code' => $code, 'duration_ms' => $duration, 'at' => gmdate('c')];
+    $rows[] = ['method' => $method, 'code' => $code, 'duration_ms' => $duration, 'at' => gmdate('c'), 'phase' => $phase];
     update_option('aq_channel_log', array_slice($rows, -20), false);
 }
 function aq_channel_request(string $method, array $payload) {
@@ -59,21 +59,55 @@ function aq_channel_count($value, int $max = 10000) {
     if (!is_string($value) || !preg_match('/^[0-9]{1,6}$/D', $value) || (int) $value > $max) return new WP_Error('aq_channel_response', 'Valoare numerică 5starDesk invalidă.');
     return (int) $value;
 }
+function aq_channel_calendar_date($value) {
+    if (!is_string($value)) return new WP_Error('aq_channel_calendar_date', 'Format de dată neacceptat în calendar.');
+    $value = trim($value);
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $m)) { $year = (int) $m[1]; $month = (int) $m[2]; $day = (int) $m[3]; }
+    elseif (preg_match('/^(\d{1,2}) ([A-Za-z]{3}) (\d{4})$/D', $value, $m)) {
+        $months = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
+        $day = (int) $m[1]; $month = $months[strtolower($m[2])] ?? 0; $year = (int) $m[3];
+    } else return new WP_Error('aq_channel_calendar_date', 'Format de dată neacceptat în calendar.');
+    if (!checkdate($month, $day, $year)) return new WP_Error('aq_channel_calendar_date', 'Dată calendaristică invalidă în răspuns.');
+    return sprintf('%04d-%02d-%02d', $year, $month, $day);
+}
+function aq_channel_error_summary(string $code): string {
+    return match ($code) {
+        'aq_channel_calendar_date' => '5starDesk a răspuns, dar o dată din calendar nu a putut fi interpretată. Sunt acceptate YYYY-MM-DD și zi lună prescurtată an (de exemplu 23 Dec 2026).',
+        'aq_channel_calendar_duplicate' => 'Răspunsul conține mai multe înregistrări pentru aceeași zi. Calendarul nu a fost cumulat.',
+        'aq_channel_calendar', 'aq_channel_calendar_shape' => '5starDesk a răspuns, dar structura calendarului nu corespunde formatului așteptat.',
+        'aq_channel_calendar_currency' => 'Răspunsul calendarului nu conține un cod de monedă valid.',
+        'aq_channel_response' => 'Răspunsul este invalid, prea mare sau conține o disponibilitate numerică neacceptată.',
+        'aq_pricing_money' => 'Un preț returnat nu poate fi interpretat exact cu maximum două zecimale. Nu a fost rotunjit sau înlocuit cu zero.',
+        'aq_channel_offers', 'aq_channel_id' => 'Răspunsul ofertelor are o structură, un ID sau limite de ocupare neacceptate.',
+        'aq_channel_disabled' => 'Verificările de citire sunt dezactivate. Activează-le în fila Conexiune și salvează.',
+        'aq_channel_keys', 'aq_channel_crypto' => 'Cheile API lipsesc sau nu pot fi citite. Reconfigurează-le în fila Conexiune.',
+        'aq_channel_network' => 'Conexiunea cu 5starDesk nu a putut fi confirmată. Nu s-a efectuat retry automat.',
+        'aq_channel_http', 'aq_channel_rejected' => '5starDesk nu a acceptat verificarea. Verifică cheile, accesul contului și perioada aleasă.',
+        default => 'Verificarea nu a putut fi finalizată. Verifică configurația și repetă citirea.'
+    };
+}
 function aq_channel_calendar(array $data, array $stay) {
-    if (!is_array($data['disp'] ?? null) || !is_array($data['pret_minim'] ?? null) || !is_string($data['moneda'] ?? null) || !preg_match('/^[A-Z]{3}$/D', $data['moneda']) || count($data['disp']) > 100) return new WP_Error('aq_channel_calendar', 'Structura calendarului nu corespunde contractului cunoscut.');
+    if (!is_array($data['disp'] ?? null) || !is_array($data['pret_minim'] ?? null) || count($data['disp']) > 100) return new WP_Error('aq_channel_calendar_shape', 'Structura calendarului nu corespunde contractului cunoscut.');
+    if (!is_string($data['moneda'] ?? null) || !preg_match('/^[A-Z]{3}$/D', $data['moneda'])) return new WP_Error('aq_channel_calendar_currency', 'Cod de monedă invalid.');
     $days = []; $names = [];
     foreach ($data['disp'] as $name => $dates) {
-        if (!is_string($name) || strlen($name) > 512 || !is_array($dates)) return new WP_Error('aq_channel_calendar', 'Calendar invalid.');
-        $names[] = sanitize_text_field($name);
-        foreach ($dates as $date => $count) {
-            if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) return new WP_Error('aq_channel_calendar', 'Dată invalidă în calendar.');
-            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-            if (!$parsed || $parsed->format('Y-m-d') !== $date) return new WP_Error('aq_channel_calendar', 'Dată invalidă în calendar.');
+        if ((!is_string($name) && !is_int($name)) || strlen((string) $name) > 512 || !is_array($dates)) return new WP_Error('aq_channel_calendar', 'Calendar invalid.');
+        $name = (string) $name;
+        $names[] = sanitize_text_field($name); $prices = []; $seen = [];
+        $sourcePrices = $data['pret_minim'][$name] ?? [];
+        if (!is_array($sourcePrices)) return new WP_Error('aq_channel_calendar_shape', 'Tabel de prețuri invalid.');
+        foreach ($sourcePrices as $sourceDate => $raw) {
+            $date = aq_channel_calendar_date($sourceDate); if (is_wp_error($date)) return $date;
+            if (array_key_exists($date, $prices)) return new WP_Error('aq_channel_calendar_duplicate', 'Mai multe prețuri pentru aceeași zi.');
+            $price = $raw === null ? null : aq_pricing_cents($raw); if (is_wp_error($price)) return $price;
+            $prices[$date] = $price;
+        }
+        foreach ($dates as $sourceDate => $count) {
+            $date = aq_channel_calendar_date($sourceDate); if (is_wp_error($date)) return $date;
+            if (isset($seen[$date])) return new WP_Error('aq_channel_calendar_duplicate', 'Mai multe disponibilități pentru aceeași zi.'); $seen[$date] = true;
             if ($date < $stay['checkin'] || $date >= $stay['checkout']) continue;
             $available = aq_channel_count($count); if (is_wp_error($available)) return $available;
-            $raw = $data['pret_minim'][$name][$date] ?? null;
-            $price = $raw === null ? null : aq_pricing_cents($raw); if (is_wp_error($price)) return $price;
-            $days[] = ['name' => sanitize_text_field($name), 'date' => $date, 'available' => $available, 'from_cents' => $price];
+            $days[] = ['name' => sanitize_text_field($name), 'date' => $date, 'available' => $available, 'from_cents' => $prices[$date] ?? null];
             if (count($days) > 10000) return new WP_Error('aq_channel_calendar', 'Calendar prea mare pentru această verificare.');
         }
     }
@@ -110,13 +144,19 @@ function aq_channel_diagnose(array $input, bool $offers = true) {
     $stay = aq_channel_stay($input); if (is_wp_error($stay)) return $stay;
     $report = ['at' => gmdate('c'), 'revision' => aq_channel_revision(), 'stay' => $stay, 'read_only' => true, 'calendar' => null, 'offers' => [], 'calendar_status' => 'pending', 'offers_status' => $offers ? 'pending' : 'not_requested'];
     $calendar = aq_channel_request('get_calendar', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout']]);
-    if (!is_wp_error($calendar)) $calendar = aq_channel_calendar($calendar, $stay);
-    if (is_wp_error($calendar)) $report['calendar_status'] = $calendar->get_error_code();
+    if (!is_wp_error($calendar)) {
+        $calendar = aq_channel_calendar($calendar, $stay);
+        if (is_wp_error($calendar)) aq_channel_log('get_calendar', $calendar->get_error_code(), 0, 'validation');
+    }
+    if (is_wp_error($calendar)) { $report['calendar_status'] = $calendar->get_error_code(); $report['calendar_error'] = aq_channel_error_summary($calendar->get_error_code()); }
     else { $report['calendar_status'] = 'success'; $report['calendar'] = $calendar; }
     if ($offers) {
         $data = aq_channel_request('get_avail', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout'], 'adulti' => (string) $stay['adults'], 'varste_copii' => implode(',', $stay['ages'])]);
-        if (!is_wp_error($data)) $data = aq_channel_offers($data);
-        if (is_wp_error($data)) $report['offers_status'] = $data->get_error_code(); else { $report['offers_status'] = 'success'; $report['offers'] = $data; }
+        if (!is_wp_error($data)) {
+            $data = aq_channel_offers($data);
+            if (is_wp_error($data)) aq_channel_log('get_avail', $data->get_error_code(), 0, 'validation');
+        }
+        if (is_wp_error($data)) { $report['offers_status'] = $data->get_error_code(); $report['offers_error'] = aq_channel_error_summary($data->get_error_code()); } else { $report['offers_status'] = 'success'; $report['offers'] = $data; }
     }
     $keys = aq_channel_keys();
     if (!is_wp_error($keys)) array_walk_recursive($report, static function (&$value) use ($keys): void { if (is_string($value)) foreach (array_filter($keys, 'is_string') as $secret) if ($secret !== '') $value = str_replace($secret, '[REDACTED]', $value); });

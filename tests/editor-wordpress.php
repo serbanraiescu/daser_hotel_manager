@@ -179,6 +179,7 @@ try {
         if (getenv('AQ_TEST_CHANNEL') === '1') {
             $_GET = ['page' => 'aq-channel']; ob_start(); aq_channel_page(); $html = ob_get_clean();
             file_put_contents($output . '/channel.html', '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TEST Channel manager</title><style>' . $styles . '</style></head><body class="wp-admin wp-core-ui"><main>' . $html . '</main>' . $scripts . '</body></html>');
+            file_put_contents($output . '/channel-error.html', '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TEST eroare calendar</title><style>' . $styles . '</style></head><body class="wp-admin wp-core-ui"><main>' . $failedHtml . '</main>' . $scripts . '</body></html>');
         }
         if (getenv('AQ_TEST_PRICING') === '1') {
             $_GET = ['page' => 'aquarius-pricing']; ob_start(); aq_pricing_page(); $html = ob_get_clean();

@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
     try {
         for (const width of [1440, 768, 390]) {
             await page.setViewportSize({ width, height: 1000 });
-            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel']) {
+            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel', 'channel-error']) {
                 await page.goto('http://127.0.0.1:4340/' + file + '.html');
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, file + ' horizontal overflow at ' + width);
                 if (file.startsWith('hotel-')) {
@@ -75,7 +75,7 @@ const assert = require('node:assert/strict');
                     assert(await page.locator('#aq-pricing-panel-payment').isVisible());
                     await page.locator('[name="pricing[deposit_percent]"]').fill('25');
                     await page.locator('[data-pricing-tab="rates"]').click();
-                } else if (file === 'channel') {
+                } else if (file === 'channel' || file === 'channel-error') {
                     for (const tab of ['connection', 'categories', 'physical', 'check']) {
                         await page.locator('[data-channel-tab="' + tab + '"]').click();
                         assert(await page.locator('#aq-channel-panel-' + tab).isVisible());
@@ -93,7 +93,7 @@ const assert = require('node:assert/strict');
                     await page.locator('[name="confirm_mapping"]').check();
                     assert.equal(await page.evaluate(() => document.getElementById('aq-channel-mapping-form').reportValidity()), true);
                     await page.locator('[data-channel-tab="check"]').click();
-                    assert((await page.locator('#aq-channel-panel-check').innerText()).includes('grupat'));
+                    assert((await page.locator('#aq-channel-panel-check').innerText()).includes(file === 'channel' ? 'grupat' : 'o dată din calendar'));
                     assert.equal((await page.content()).includes('fixture-read-token'), false);
                 } else {
                     await page.locator('[role="tab"]').filter({ hasText: 'Dotări' }).click();
@@ -111,6 +111,6 @@ const assert = require('node:assert/strict');
         }
         assert.deepEqual(errors, []);
         fs.writeFileSync(path.join(output, 'browser-audit.json'), JSON.stringify({ errors, results }, null, 2));
-        console.log('18 responsive browser scenarios passed: catalog, rooms, pricing and channel mapping/forms/secret masking; no serious/critical axe violations.');
+        console.log('21 responsive browser scenarios passed: catalog, rooms, pricing, channel forms and safe error diagnostics; no serious/critical axe violations.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

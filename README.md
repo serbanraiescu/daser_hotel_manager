@@ -73,6 +73,8 @@ Aceasta este administrarea configurației WordPress. Nu implementează calculul 
 
 ## Channel manager — versiunea 1.6.0
 
+Corecția **1.6.1** acceptă datele calendarului atât în ISO (`2026-12-23`), cât și cu luna abreviată în engleză (`23 Dec 2026`). Normalizează cheile disponibilității și ale prețurilor împreună, fără rotunjiri sau prețuri lipsă înlocuite cu zero. Zilele duplicate după normalizare sunt respinse. Erorile de interpretare apar în panou și într-o etapă separată a jurnalului, astfel încât succesul HTTP nu este confundat cu validarea calendarului. După actualizare, repetă citirea pentru a procesa un răspuns nou; raportul anterior nu este modificat automat. Testul „Testează conexiunea” citește numai calendarul; pentru oferte se folosește butonul dedicat din Verificare.
+
 **Aquarius Hotel → Channel manager** pregătește conexiunea 5starDesk și asocierile, în mod de citire. Fila Conexiune permite introducerea manuală a cheilor și activarea verificărilor; salvarea nu face apeluri externe. Câmpurile parolelor rămân goale pentru păstrarea cheilor. Nicio cheie nu este preluată automat din PDF, Laravel sau backupuri.
 
 Cele 13 ID-uri fizice confirmate în proiect apar ca propuneri în fila Camere fizice. Se aplică numai după verificarea și confirmarea explicită a formularului. Categoria comercială rămâne distinctă de unitatea fizică și de reprezentantul/planul returnat în API. Asocierile sunt separate de galerii și nu modifică tarifele, capacitățile, conținutul camerelor sau inventarul. Un formular de cameră deschis înainte de modificarea ID-ului extern poate cere reîncărcare la salvare; fișierele Media nu se șterg.

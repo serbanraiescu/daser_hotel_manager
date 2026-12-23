@@ -1,3 +1,12 @@
+# Aquarius 1.6.1 — Compatibilitate calendar și diagnostic
+
+- Corectată interpretarea datelor get_calendar: acceptă atât YYYY-MM-DD, cât și formatul documentat cu lună abreviată în engleză, de exemplu 23 Dec 2026.
+- Disponibilitatea și prețurile sunt indexate după aceeași dată normalizată, păstrând sumele exacte și prețurile lipsă ca neconfirmate; aliasurile duplicate ale aceleiași zile sunt respinse, fără cumularea stocului.
+- Numele numerice din obiectele JSON sunt păstrate ca etichete de calendar, fără a deduce ID-uri de categorie.
+- Erorile de interpretare sunt afișate explicit și înregistrate separat de rezultatul HTTP, fără chei sau răspunsuri brute.
+- Testul numai de conexiune explică faptul că ofertele nu au fost cerute și nu mai afișează un tabel gol de oferte.
+- Cheile, asocierile, fotografiile și regulile existente sunt păstrate. Fără scrieri PMS, rezervări sau plăți.
+
 # Aquarius 1.6.0 — Channel manager 5starDesk, citire și asocieri
 
 - Pagină administrativă cu Conexiune, Categorii, Camere fizice și Verificare. Cheile se introduc manual; cele salvate sunt criptate prin OpenSSL AES-256-GCM și nu sunt afișate sau importate din Laravel/PDF.

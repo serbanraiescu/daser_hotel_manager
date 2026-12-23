@@ -37,6 +37,10 @@ Sursă: inventarul de 13 camere și maparea fizică confirmată anterior de prop
 
 ## Semantica răspunsurilor
 
+Începând cu 1.6.1, datele sunt normalizate strict din YYYY-MM-DD sau zi/lună abreviată engleză/an, de exemplu `01 Nov 2026` și `1 Nov 2026`. Sunt validate calendaristic, fără interpretare de expresii relative sau date numerice ambigue. Prețurile și disponibilitățile folosesc aceeași cheie ISO după normalizare. Mai multe chei sursă care desemnează aceeași zi sunt respinse, nu însumate sau suprascrise. Prețurile lipsă rămân neconfirmate. Numele de calendar care devin chei numerice în array-urile PHP sunt păstrate ca etichete literale.
+
+Jurnalul distinge etapa HTTP de etapa de interpretare. Un HTTP reușit poate fi urmat de respingerea structurii sau a unei valori; panoul afișează motivul prin mesaje locale dintr-o listă fixă, fără mesajele brute ale providerului. Testul numai de conexiune nu raportează un tabel gol ca și cum ofertele ar fi fost solicitate. Pentru verificarea corecției trebuie repetat testul după update; rapoartele istorice nu sunt rescrise.
+
 Contractul existent al proiectului folosește POST JSON către `https://www.5stardesk.com/apih.php`, cu `actiune`, `t`, `t1`. Sunt permise strict cele două acțiuni de citire. Payloadul se reconstruiește server-side din câmpuri validate, astfel încât un parametru injectat nu poate înlocui metoda, cheile sau endpointul. TLS este verificat; redirecturile sunt refuzate. Timeout 12 secunde per apel, conectare cURL 3 secunde, fără retry, maximum 2 MB.
 
 get_calendar furnizează `disp`, `pret_minim` și `moneda`. Nu se fabrică zile lipsă sau prețuri zero. Calendarul afișat exclude ziua de checkout și provine numai din această metodă. Intervalul este validat în Europe/Bucharest, de azi până la limita de 300 de zile din contract.

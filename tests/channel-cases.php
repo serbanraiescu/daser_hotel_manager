@@ -3,6 +3,20 @@ if (DB_NAME !== 'aquarius_laravel_test' || DB_USER !== 'aquarius_test' || $wpdb-
 $exact = aq_channel_exact_json('{"price":1234.56,"id":12345678901234567890,"name":"literal 12.34"}');
 aeq($exact['price'] === '1234.56' && $exact['id'] === '12345678901234567890' && $exact['name'] === 'literal 12.34', 'PMS JSON preserves decimal money, large IDs and quoted strings exactly');
 aeq(is_wp_error(aq_channel_exact_json('{"price":01}')) && is_wp_error(aq_channel_exact_json(str_repeat('x', 2097153))), 'Malformed or oversized PMS JSON rejected');
+foreach (['2026-11-01' => '2026-11-01', '01 Nov 2026' => '2026-11-01', '1 Nov 2026' => '2026-11-01', '23 Dec 2026' => '2026-12-23', '29 Feb 2028' => '2028-02-29', '01 JAN 2027' => '2027-01-01'] as $raw => $iso) aeq(aq_channel_calendar_date($raw) === $iso, 'Documented PMS calendar date normalizes: ' . $raw);
+foreach (['29 Feb 2027', '31 Apr 2026', 'tomorrow', '01 Foo 2026', '23/12/2026', [], '0000-01-01'] as $raw) aeq(is_wp_error(aq_channel_calendar_date($raw)), 'Invalid or ambiguous calendar date stays rejected');
+$calendarStay = ['checkin' => '2026-11-01', 'checkout' => '2026-11-03'];
+$calendarData = ['disp' => ['TEST' => ['01 Nov 2026' => '2', '02 Nov 2026' => '0', '03 Nov 2026' => '1']], 'pret_minim' => ['TEST' => ['01 Nov 2026' => '123.45', '2026-11-02' => '0']], 'moneda' => 'RON'];
+$parsedCalendar = aq_channel_calendar($calendarData, $calendarStay);
+aeq(!is_wp_error($parsedCalendar) && count($parsedCalendar['days']) === 2 && $parsedCalendar['days'][0]['date'] === '2026-11-01' && $parsedCalendar['days'][0]['from_cents'] === 12345 && $parsedCalendar['days'][1]['from_cents'] === 0, 'Provider-formatted calendar and price keys normalize together without losing prices or including checkout');
+$withoutPrice = $calendarData; $withoutPrice['pret_minim'] = [];
+aeq(aq_channel_calendar($withoutPrice, $calendarStay)['days'][0]['from_cents'] === null, 'Missing provider price stays unknown instead of zero');
+$duplicateDate = $calendarData; $duplicateDate['disp']['TEST']['2026-11-01'] = '2';
+aeq(is_wp_error(aq_channel_calendar($duplicateDate, $calendarStay)), 'Duplicate normalized availability dates cannot double-count stock');
+$duplicatePrice = $calendarData; $duplicatePrice['pret_minim']['TEST']['2026-11-01'] = '999.99';
+aeq(is_wp_error(aq_channel_calendar($duplicatePrice, $calendarStay)), 'Ambiguous normalized price dates are rejected rather than silently replaced');
+$numericName = ['disp' => [101 => ['01 Nov 2026' => '1']], 'pret_minim' => [], 'moneda' => 'RON'];
+aeq(aq_channel_calendar($numericName, $calendarStay)['names'] === ['101'], 'Numeric JSON object names remain literal calendar names, not guessed category IDs');
 $defaults = aq_channel_defaults(); aeq(count($defaults) === 13 && count(array_unique(array_column($defaults, 'external_id'))) === 13, 'Thirteen explicit owner-confirmed physical IDs load without guessing');
 $types = aq_pricing_types();
 foreach ($defaults as $number => $source) {
@@ -78,7 +92,8 @@ $mock = static function ($pre, $args, $url) use (&$httpMode, &$calls, $stay) {
     if ($httpMode === 'network') return new WP_Error('timeout', 'fixture-read-token must never enter a report');
     if ($httpMode === 'redirect') return ['response' => ['code' => 302], 'headers' => ['location' => 'https://example.invalid/blocked'], 'body' => 'fixture-read-token'];
     if ($httpMode === 'reject') return ['response' => ['code' => 200], 'body' => '{"ok":"false","mesaj":"fixture-read-key fixture-read-token"}'];
-    if ($body['actiune'] === 'get_calendar') $raw = '{"ok":true,"moneda":"RON","disp":{"TEST calendar deluxe":{' . wp_json_encode($stay['checkin']) . ':2}},"pret_minim":{"TEST calendar deluxe":{' . wp_json_encode($stay['checkin']) . ':159.75}},"secret_echo":"fixture-read-token"}';
+    $calendarDate = $httpMode === 'provider_dates' ? (new DateTimeImmutable($stay['checkin']))->format('d M Y') : ($httpMode === 'bad_calendar' ? 'invalid-date' : $stay['checkin']);
+    if ($body['actiune'] === 'get_calendar') $raw = '{"ok":true,"moneda":"RON","disp":{"TEST calendar deluxe":{' . wp_json_encode($calendarDate) . ':2}},"pret_minim":{"TEST calendar deluxe":{' . wp_json_encode($calendarDate) . ':159.75}},"secret_echo":"fixture-read-token"}';
     else $raw = '{"camere":[{"id_camera":12379,"id_rateplan":20001,"nume_camera":"TEST fixture-read-token deluxe","nume_rateplan":"TEST plan","pret_camera":1234.56,"numar_camere":2,"ocupare_min":4,"ocupare_max":4,"ocupare_max_total":4,"ocupare_standard":2}],"customer_email":"must-not-be-saved@example.invalid"}';
     return ['response' => ['code' => 200], 'body' => $raw];
 };
@@ -100,6 +115,16 @@ try {
     $httpMode = 'redirect'; $beforeCalls = count($calls); aeq(is_wp_error(aq_channel_request('get_calendar', $stay)) && count($calls) === $beforeCalls + 1, 'Redirect is refused without forwarding credentials');
     $httpMode = 'success'; $beforeCalls = count($calls); $channelConnectionOnly = aq_channel_diagnose($stay, false);
     aeq(count($calls) === $beforeCalls + 1 && $channelConnectionOnly['offers_status'] === 'not_requested', 'Connection test uses only get_calendar');
+    $httpMode = 'provider_dates'; $providerReport = aq_channel_diagnose($stay, false);
+    aeq($providerReport['calendar_status'] === 'success' && $providerReport['calendar']['days'][0]['date'] === $stay['checkin'] && $providerReport['calendar']['days'][0]['from_cents'] === 15975, 'Full HTTP regression accepts the provider day-month-name-year calendar format');
+    $httpMode = 'bad_calendar'; $badReport = aq_channel_diagnose($stay, false);
+    aeq($badReport['calendar_status'] === 'aq_channel_calendar_date' && str_contains($badReport['calendar_error'], 'dată') && $badReport['offers_status'] === 'not_requested', 'Normalization failure exposes a safe, specific reason separately from HTTP success');
+    $log = get_option('aq_channel_log'); $lastLog = end($log);
+    aeq($lastLog['phase'] === 'validation' && $lastLog['code'] === 'aq_channel_calendar_date', 'Journal explicitly identifies the interpretation phase after successful HTTP');
+    $_GET = ['page' => 'aq-channel', 'tab' => 'check']; ob_start(); aq_channel_page(); $failedHtml = ob_get_clean();
+    aeq(str_contains($failedHtml, 'o dată din calendar') && str_contains($failedHtml, 'Interpretare') && !str_contains($failedHtml, 'fixture-read-token'), 'Admin shows the useful failure reason without exposing raw provider responses or keys');
+    aeq(str_contains($failedHtml, 'Ai verificat doar conexiunea') && !str_contains($failedHtml, 'Nicio ofertă observată'), 'Connection-only test does not misleadingly present an empty offers table');
+    $httpMode = 'success';
     $admin = get_current_user_id(); wp_set_current_user($author); $beforeCalls = count($calls);
     aeq(is_wp_error(aq_channel_diagnose($stay)) && is_wp_error(aq_channel_save_mapping(aq_channel_mapping_request())) && is_wp_error(aq_channel_save_connection($keep)) && count($calls) === $beforeCalls, 'Non-administrators cannot configure or query the provider'); wp_set_current_user($admin);
     update_option('aq_channel_connection', ['read_enabled' => false]); $beforeCalls = count($calls);
