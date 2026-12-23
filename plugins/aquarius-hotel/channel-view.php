@@ -34,9 +34,15 @@ function aq_channel_report_html(array $inventory): void {
     if (!is_array($report) || !$report) { echo '<p>Nu a fost efectuată încă o verificare.</p>'; return; }
     $stale = !hash_equals(aq_channel_revision(), (string) ($report['revision'] ?? ''));
     echo '<h3>Ultima verificare</h3><p>' . esc_html($report['at'] ?? '') . ' · ' . esc_html(($report['stay']['checkin'] ?? '') . ' — ' . ($report['stay']['checkout'] ?? '')) . '</p>';
+    $ages = is_array($report['stay']['ages'] ?? null) ? $report['stay']['ages'] : [];
+    echo '<p>Scenariu transmis: ' . esc_html((string) ($report['stay']['adults'] ?? '')) . ' adulți, ' . esc_html((string) count($ages)) . ' copii' . ($ages ? ' · vârste: ' . esc_html(implode(', ', $ages)) : '') . '.</p>';
     if ($stale) echo '<p class="aq-info-help">Configurația s-a schimbat după această verificare. Rezultatele de mai jos sunt istorice; repetă verificarea.</p>';
     echo '<p>Calendar: <strong>' . esc_html(($report['calendar_status'] ?? '') === 'success' ? 'Citit cu succes' : 'Necitit / eroare') . '</strong>. Oferte: <strong>' . esc_html(($report['offers_status'] ?? '') === 'success' ? 'Citite cu succes' : (($report['offers_status'] ?? '') === 'not_requested' ? 'Nu au fost solicitate' : 'Necitite / eroare')) . '</strong>.</p>';
-    foreach (['calendar' => 'Calendar', 'offers' => 'Oferte'] as $field => $label) if (!in_array($report[$field . '_status'] ?? '', ['success', 'not_requested'], true)) echo '<div class="notice notice-warning inline"><p><strong>' . esc_html($label) . ':</strong> ' . esc_html(aq_channel_error_summary((string) ($report[$field . '_status'] ?? ''))) . '</p></div>';
+    foreach (['calendar' => 'Calendar', 'offers' => 'Oferte'] as $field => $label) if (!in_array($report[$field . '_status'] ?? '', ['success', 'not_requested'], true)) {
+        echo '<div class="notice notice-warning inline"><p><strong>' . esc_html($label) . ':</strong> ' . esc_html(aq_channel_error_summary((string) ($report[$field . '_status'] ?? ''))) . '</p>';
+        if (is_string($report[$field . '_detail'] ?? null) && $report[$field . '_detail'] !== '') echo '<p><strong>Explicație 5starDesk (redactată):</strong> ' . esc_html($report[$field . '_detail']) . '</p>';
+        echo '</div>';
+    }
     $currency = $report['calendar']['currency'] ?? 'monedă neconfirmată';
     $local = []; foreach ($inventory['units'] as $unit) if ($unit['external_id'] !== '') {
         if (isset($local[$unit['external_id']])) { $local[$unit['external_id']]['number'] .= ' / ' . $unit['number']; $local[$unit['external_id']]['ambiguous'] = true; }
@@ -73,6 +79,11 @@ function aq_channel_page(): void {
     foreach ($notice['mapping']['types'] ?? [] as $stable => $row) if (isset($inventory['types'][$stable]) && is_array($row)) $mappings[$stable] = array_replace(is_array($mappings[$stable] ?? null) ? $mappings[$stable] : [], $row);
     $keys = aq_channel_keys(); $configured = !is_wp_error($keys) && is_string($keys['t'] ?? null) && is_string($keys['t1'] ?? null) && $keys['t'] !== '' && $keys['t1'] !== '';
     $zone = new DateTimeZone('Europe/Bucharest'); $today = new DateTimeImmutable('today', $zone);
+    $read = ['checkin' => $today->format('Y-m-d'), 'checkout' => $today->modify('+1 day')->format('Y-m-d'), 'adults' => '2', 'ages' => ''];
+    if (is_array($report['stay'] ?? null)) {
+        $previous = ['checkin' => $report['stay']['checkin'] ?? '', 'checkout' => $report['stay']['checkout'] ?? '', 'adults' => (string) ($report['stay']['adults'] ?? ''), 'ages' => is_array($report['stay']['ages'] ?? null) ? implode(',', $report['stay']['ages']) : ''];
+        if (!is_wp_error(aq_channel_stay($previous))) $read = $previous;
+    }
     echo '<div class="wrap aq-info aq-channel"><header class="aq-info-heading"><div><p>Aquarius Hotel · 5starDesk</p><h1>Channel manager</h1><p>Conexiune, asocieri și verificări de disponibilitate în mod de citire.</p></div></header>';
     if (is_array($notice)) echo '<div class="notice ' . (!empty($notice['error']) ? 'notice-error' : 'notice-success') . '" role="status"><p>' . esc_html($notice['message']) . '</p></div>';
     echo '<p class="aq-info-help">Salvează separat conexiunea și asocierile. Verificarea citește datele deja salvate; nu transmite rezervări, plăți sau modificări de tarife. Fotografiile și conținutul camerelor rămân independente.</p><div class="aq-info-layout"><nav class="aq-info-tabs" role="tablist" aria-label="Channel manager" aria-orientation="vertical">';
@@ -105,14 +116,14 @@ function aq_channel_page(): void {
             }
         } else {
             echo '<p class="aq-info-help">Scenariu de citire, fără date de client. Folosește o perioadă în care există tarife în 5starDesk. Camerele pot lipsi din răspuns dacă sunt ocupate, restricționate sau grupate sub alt reprezentant.</p><div class="aq-info-fields">';
-            aq_channel_field('read[checkin]', 'Check-in de verificare', $today->format('Y-m-d'), 'aq-channel-read-form', 'date', 'required');
-            aq_channel_field('read[checkout]', 'Check-out de verificare', $today->modify('+1 day')->format('Y-m-d'), 'aq-channel-read-form', 'date', 'required');
-            aq_channel_field('read[adults]', 'Adulți în scenariul de verificare', '2', 'aq-channel-read-form', 'number', 'min="1" max="20" step="1" required');
-            aq_channel_field('read[ages]', 'Vârste copii, separate prin virgulă (opțional)', '', 'aq-channel-read-form');
+            aq_channel_field('read[checkin]', 'Check-in de verificare', $read['checkin'], 'aq-channel-read-form', 'date', 'required');
+            aq_channel_field('read[checkout]', 'Check-out de verificare', $read['checkout'], 'aq-channel-read-form', 'date', 'required');
+            aq_channel_field('read[adults]', 'Adulți în scenariul de verificare', $read['adults'], 'aq-channel-read-form', 'number', 'min="1" max="20" step="1" required');
+            aq_channel_field('read[ages]', 'Vârste copii, separate prin virgulă (opțional)', $read['ages'], 'aq-channel-read-form');
             echo '</div><button form="aq-channel-read-form" type="submit" name="kind" value="inventory" class="button button-primary">Citește calendarul și ofertele</button><hr>';
             aq_channel_report_html($inventory);
             echo '<hr><h3>Jurnal tehnic</h3><div class="aq-info-table-wrap" tabindex="0" role="region" aria-label="Jurnal tehnic"><table class="widefat striped"><thead><tr><th>Dată</th><th>Metodă</th><th>Etapă</th><th>Rezultat</th><th>Durată (ms)</th></tr></thead><tbody>';
-            foreach (array_reverse((array) get_option('aq_channel_log', [])) as $row) echo '<tr><td>' . esc_html($row['at']) . '</td><td>' . esc_html($row['method']) . '</td><td>' . (($row['phase'] ?? 'http') === 'validation' ? 'Interpretare' : 'HTTP') . '</td><td>' . esc_html($row['code']) . '</td><td>' . esc_html((string) $row['duration_ms']) . '</td></tr>';
+            foreach (array_reverse((array) get_option('aq_channel_log', [])) as $row) echo '<tr><td>' . esc_html($row['at']) . '</td><td>' . esc_html($row['method']) . '</td><td>' . (($row['phase'] ?? 'http') === 'validation' ? 'Interpretare' : (($row['phase'] ?? '') === 'provider' ? '5starDesk' : 'HTTP')) . '</td><td>' . esc_html($row['code']) . '</td><td>' . esc_html((string) $row['duration_ms']) . '</td></tr>';
             echo '</tbody></table></div>';
         }
         echo '</section>';

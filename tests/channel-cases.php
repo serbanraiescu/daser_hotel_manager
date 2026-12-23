@@ -92,6 +92,17 @@ $mock = static function ($pre, $args, $url) use (&$httpMode, &$calls, $stay) {
     if ($httpMode === 'network') return new WP_Error('timeout', 'fixture-read-token must never enter a report');
     if ($httpMode === 'redirect') return ['response' => ['code' => 302], 'headers' => ['location' => 'https://example.invalid/blocked'], 'body' => 'fixture-read-token'];
     if ($httpMode === 'reject') return ['response' => ['code' => 200], 'body' => '{"ok":"false","mesaj":"fixture-read-key fixture-read-token"}'];
+    if ($body['actiune'] === 'get_avail' && str_starts_with($httpMode, 'refusal_')) {
+        $reason = match ($httpMode) {
+            'refusal_minimum' => 'Sejurul minim este de 2 nopti. fixture-read-token',
+            'refusal_auth' => 'Token invalid sau permisiune insuficienta pentru get_avail.',
+            'refusal_parameters' => 'Parametrul checkin are format invalid.',
+            'refusal_unavailable' => 'Nu exista camere disponibile pentru perioada ceruta.',
+            default => 'Solicitarea nu poate fi procesata acum.'
+        };
+        return ['response' => ['code' => 200], 'body' => wp_json_encode(['ok' => false, 'mesaj' => $reason])];
+    }
+    if ($body['actiune'] === 'get_avail' && $httpMode === 'invalid_flag') return ['response' => ['code' => 200], 'body' => '{"ok":1,"camere":[]}'];
     $calendarDate = $httpMode === 'provider_dates' ? (new DateTimeImmutable($stay['checkin']))->format('d M Y') : ($httpMode === 'bad_calendar' ? 'invalid-date' : $stay['checkin']);
     if ($body['actiune'] === 'get_calendar') $raw = '{"ok":true,"moneda":"RON","disp":{"TEST calendar deluxe":{' . wp_json_encode($calendarDate) . ':2}},"pret_minim":{"TEST calendar deluxe":{' . wp_json_encode($calendarDate) . ':159.75}},"secret_echo":"fixture-read-token"}';
     else $raw = '{"camere":[{"id_camera":12379,"id_rateplan":20001,"nume_camera":"TEST fixture-read-token deluxe","nume_rateplan":"TEST plan","pret_camera":1234.56,"numar_camere":2,"ocupare_min":4,"ocupare_max":4,"ocupare_max_total":4,"ocupare_standard":2}],"customer_email":"must-not-be-saved@example.invalid"}';
@@ -106,6 +117,25 @@ try {
     aeq(!str_contains(serialize(get_option('aq_channel_report')), 'fixture-read-token') && !str_contains(serialize(get_option('aq_channel_report')), 'customer_email') && !str_contains(serialize(get_option('aq_channel_log')), 'fixture-read-key'), 'Reports whitelist fields and redact credential echoes; logs contain no keys or customer data');
     aeq($calls[0]['args']['redirection'] === 0 && $calls[0]['args']['sslverify'] === true && $calls[0]['args']['limit_response_size'] === 2097153 && $calls[0]['args']['timeout'] === 12, 'Transport uses TLS verification, bounded responses, no redirects and finite timeout');
     aeq($calls[1]['body']['copii'] === '2' && $calls[1]['body']['varste_copii'] === '5,9' && $calls[1]['body']['t'] === 'fixture-read-key', 'Only validated scenario and saved credentials are sent');
+    $twoAdults = $stay; $twoAdults['ages'] = '';
+    $twoAdultReport = aq_channel_diagnose($twoAdults); $lastCall = end($calls);
+    aeq($twoAdultReport['offers_status'] === 'success' && $lastCall['body']['adulti'] === '2' && $lastCall['body']['copii'] === '0' && $lastCall['body']['varste_copii'] === '', 'Two-adult no-child scenario sends an explicit zero child count and empty age list');
+    foreach (['minimum' => 'minimum_stay', 'auth' => 'authentication', 'parameters' => 'parameters', 'unavailable' => 'unavailable', 'unknown' => 'rejected'] as $mode => $reason) {
+        $httpMode = 'refusal_' . $mode; $refusalReport = aq_channel_diagnose($twoAdults);
+        aeq($refusalReport['calendar_status'] === 'success' && $refusalReport['offers_status'] === 'aq_channel_pms_' . $reason && $refusalReport['offers'] === [], 'Provider denial stays a denial and is classified without changing the request: ' . $mode);
+        aeq(!str_contains(serialize($refusalReport), 'fixture-read-token'), 'Provider denial details never expose the configured token');
+    }
+    $httpMode = 'refusal_minimum'; $rejectedReport = aq_channel_diagnose($stay);
+    aeq(str_contains($rejectedReport['offers_detail'], '2 nopti') && !str_contains($rejectedReport['offers_detail'], 'fixture'), 'Business explanation is bounded and redacted while retaining the useful restriction');
+    $_GET = ['page' => 'aq-channel', 'tab' => 'check']; ob_start(); aq_channel_page(); $rejectedHtml = ob_get_clean();
+    aeq(str_contains($rejectedHtml, 'Explicație 5starDesk (redactată)') && str_contains($rejectedHtml, 'Scenariu transmis: 2 adulți, 2 copii') && str_contains($rejectedHtml, 'value="5,9"') && !str_contains($rejectedHtml, 'fixture-read'), 'Admin displays the actual requested scenario, retains inputs and explains provider refusal without credential leakage');
+    $httpMode = 'invalid_flag'; $flagReport = aq_channel_diagnose($twoAdults);
+    aeq($flagReport['offers_status'] === 'aq_channel_status_flag' && $flagReport['offers'] === [], 'Unexpected numeric status flag is distinguished from refusal and never accepted as success');
+    $keysForDetail = ['t' => 'fixture-read-key', 't1' => 'fixture-read-token'];
+    $detail = aq_channel_provider_detail('<b>Parametru invalid</b> fixture-read-key ' . base64_encode('fixture-read-token') . ' guest@example.invalid https://example.invalid/path?secret=1', $keysForDetail);
+    aeq(str_contains($detail, 'Parametru invalid') && !str_contains($detail, 'fixture') && !str_contains($detail, '@') && !str_contains($detail, 'https://') && !str_contains($detail, '<b>'), 'Provider excerpt strips markup and masks known keys, encoded keys, URLs and email addresses');
+    aeq(aq_channel_provider_detail('SQLSTATE SELECT confidential FROM private_table', $keysForDetail) === '' && aq_channel_provider_detail('{"t1":"hidden"}', $keysForDetail) === '' && aq_channel_provider_detail(str_repeat('x', 2049), $keysForDetail) === '', 'SQL, raw JSON and oversized provider messages are omitted entirely');
+    $httpMode = 'success';
     $beforeCalls = count($calls);
     aeq(is_wp_error(aq_channel_request('send_booking', [])) && is_wp_error(aq_channel_request('platit', [])) && count($calls) === $beforeCalls, 'Booking and payment methods are unconditionally blocked before HTTP');
     $httpMode = 'network'; $error = aq_channel_request('get_calendar', $stay);

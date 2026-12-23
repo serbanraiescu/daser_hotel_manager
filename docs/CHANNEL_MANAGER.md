@@ -39,7 +39,7 @@ Sursă: inventarul de 13 camere și maparea fizică confirmată anterior de prop
 
 Începând cu 1.6.1, datele sunt normalizate strict din YYYY-MM-DD sau zi/lună abreviată engleză/an, de exemplu `01 Nov 2026` și `1 Nov 2026`. Sunt validate calendaristic, fără interpretare de expresii relative sau date numerice ambigue. Prețurile și disponibilitățile folosesc aceeași cheie ISO după normalizare. Mai multe chei sursă care desemnează aceeași zi sunt respinse, nu însumate sau suprascrise. Prețurile lipsă rămân neconfirmate. Numele de calendar care devin chei numerice în array-urile PHP sunt păstrate ca etichete literale.
 
-Jurnalul distinge etapa HTTP de etapa de interpretare. Un HTTP reușit poate fi urmat de respingerea structurii sau a unei valori; panoul afișează motivul prin mesaje locale dintr-o listă fixă, fără mesajele brute ale providerului. Testul numai de conexiune nu raportează un tabel gol ca și cum ofertele ar fi fost solicitate. Pentru verificarea corecției trebuie repetat testul după update; rapoartele istorice nu sunt rescrise.
+Jurnalul distinge etapa HTTP de etapa de interpretare. Un HTTP reușit poate fi urmat de respingerea structurii sau a unei valori; panoul afișează motivul prin mesaje locale dintr-o listă fixă. În 1.6.2, refuzurile explicite pot include și un extras privat de maximum 320 de caractere din mesajul furnizorului, după eliminarea credențialelor, adreselor și fragmentelor tehnice sensibile. Explicația nu intră în jurnal. Indicatorii de status incompatibili sunt separați de refuzurile explicite. Testul numai de conexiune nu raportează un tabel gol ca și cum ofertele ar fi fost solicitate. Pentru verificarea corecției trebuie repetat testul după update; rapoartele istorice nu sunt rescrise.
 
 Contractul existent al proiectului folosește POST JSON către `https://www.5stardesk.com/apih.php`, cu `actiune`, `t`, `t1`. Sunt permise strict cele două acțiuni de citire. Payloadul se reconstruiește server-side din câmpuri validate, astfel încât un parametru injectat nu poate înlocui metoda, cheile sau endpointul. TLS este verificat; redirecturile sunt refuzate. Timeout 12 secunde per apel, conectare cURL 3 secunde, fără retry, maximum 2 MB.
 
@@ -68,3 +68,7 @@ Trebuie verificată conexiunea reală de către administrator, apoi confirmate p
 ## Testare
 
 AQ_TEST_CHANNEL=1 extinde fixture-ul WordPress izolat din aquarius_laravel_test/aq_editor_test_. Toate răspunsurile HTTP sunt simulate, iar HTTP extern este blocat în fixture. Sunt verificate ID-urile/propunerile, confirmarea și rollback-ul, păstrarea foto/tarifelor, concurența, stocarea cheilor, metodele blocate, redacția, precizia banilor/ID-urilor mari, lipsa retry-ului și statutul ofertelor grupate. Previzualizarea channel.html și testele browser nu transmit formulare către un site real.
+
+## Diagnostic 1.6.2
+
+Formularul păstrează ultimul scenariu valid și raportul arată adulții și vârstele copiilor trimise efectiv. Parametrii cererii rămân checkin/checkout ISO, adulti, copii și varste_copii. Calendarul disponibil nu confirmă eligibilitatea unei oferte pentru ocuparea și planul cerut. Motivul incidentului real nu poate fi dedus din vechiul cod generic pms_rejected; trebuie repetată verificarea după instalarea corecției. Nu au fost folosite chei sau apeluri reale în teste.

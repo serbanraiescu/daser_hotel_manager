@@ -1,3 +1,11 @@
+# Aquarius 1.6.2 — Diagnostic pentru refuzurile ofertelor
+
+- Separă refuzul explicit 5starDesk de un indicator de status incompatibil.
+- Afișează în raportul privat un extras limitat și redactat din explicația furnizorului; exclude corpuri brute, SQL, credențiale și diagnostice de server. Jurnalul nu păstrează explicația.
+- Arată componența transmisă și păstrează ultimul scenariu valid în formular.
+- Parametrii get_avail sunt păstrați. Cauza refuzului real trebuie confirmată prin repetarea verificării; această versiune nu demonstrează rezolvarea lui.
+- Fără apeluri reale în teste, scrieri PMS sau modificări ale landingului. Pachete pregătite pentru actualizare din WordPress.
+
 # Aquarius 1.6.1 — Compatibilitate calendar și diagnostic
 
 - Corectată interpretarea datelor get_calendar: acceptă atât YYYY-MM-DD, cât și formatul documentat cu lună abreviată în engleză, de exemplu 23 Dec 2026.
