@@ -1,3 +1,12 @@
+# Aquarius 1.7.0 — Selecție oferte PMS și mesaje pentru clienți
+
+- Dropdown cu perechile ofertă/plan observate în 5starDesk, nume și ID-uri vizibile; citire explicită pentru perioada și ocuparea afișate.
+- Asocierea de categorie este independentă de camerele fizice. Salvarea din fila Categorii nu aplică propunerile fizice și nu mută camere. Asocierile vechi sunt păstrate, fără migrare automată.
+- Numele de calendar se selectează separat, fără potrivire automată după nume. Perechile neobservate, listele schimbate, conexiunile diferite și reprezentanții confirmați duplicat sunt respinși la salvare.
+- Mesaje publice dintr-o listă fixă pentru sejur minim, ocupare, indisponibilitate și probleme tehnice, cu previzualizare în administrare. Numărul de nopți apare numai dintr-o explicație explicită, neambiguă; detaliile furnizorului rămân private.
+- Tema nu are încă o căutare publică live. Mesajele sunt pregătite pentru integrarea formularului, fără activarea booking-ului sau a unui endpoint public PMS.
+- Fără modificări la landing, tarife locale, fotografii, rezervări sau plăți. Verificări: 511 aserțiuni WordPress izolat, 32 updater, 24 scenarii browser la trei lățimi (inclusiv dropdown fără overflow și audit axe), PHP/JavaScript syntax; răspunsuri PMS simulate.
+
 # Aquarius 1.6.2 — Diagnostic pentru refuzurile ofertelor
 
 - Separă refuzul explicit 5starDesk de un indicator de status incompatibil.

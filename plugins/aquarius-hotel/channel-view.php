@@ -24,6 +24,7 @@ function aq_channel_recover_mapping(array $request): array {
         foreach (['representative_id', 'rate_id'] as $field) if (is_string($row[$field] ?? null) && !is_wp_error(aq_channel_id($row[$field]))) $clean['types'][$stable][$field] = $row[$field];
         if (is_string($row['calendar_name'] ?? null)) $clean['types'][$stable]['calendar_name'] = sanitize_text_field(substr($row['calendar_name'], 0, 512));
         $clean['types'][$stable]['confirmed'] = !empty($row['confirmed']);
+        if (is_string($row['offer_selection'] ?? null) && preg_match('/^[0-9]{1,20}:[0-9]{1,20}$/D', $row['offer_selection'])) $clean['types'][$stable]['offer_selection'] = $row['offer_selection'];
     }
     $keys = aq_channel_keys();
     if (!is_wp_error($keys)) array_walk_recursive($clean, static function (&$value) use ($keys): void { if (is_string($value)) foreach ($keys as $secret) if (is_string($secret) && $secret !== '') $value = str_replace($secret, '[REDACTED]', $value); });
@@ -41,7 +42,8 @@ function aq_channel_report_html(array $inventory): void {
     foreach (['calendar' => 'Calendar', 'offers' => 'Oferte'] as $field => $label) if (!in_array($report[$field . '_status'] ?? '', ['success', 'not_requested'], true)) {
         echo '<div class="notice notice-warning inline"><p><strong>' . esc_html($label) . ':</strong> ' . esc_html(aq_channel_error_summary((string) ($report[$field . '_status'] ?? ''))) . '</p>';
         if (is_string($report[$field . '_detail'] ?? null) && $report[$field . '_detail'] !== '') echo '<p><strong>Explicație 5starDesk (redactată):</strong> ' . esc_html($report[$field . '_detail']) . '</p>';
-        echo '</div>';
+        $public = aq_channel_public_notice(new WP_Error((string) ($report[$field . '_status'] ?? ''), '', ['provider_detail' => is_string($report[$field . '_detail'] ?? null) ? $report[$field . '_detail'] : '']));
+        echo '<p><strong>Mesaj pentru client (previzualizare):</strong> ' . esc_html($public['message']) . '</p></div>';
     }
     $currency = $report['calendar']['currency'] ?? 'monedă neconfirmată';
     $local = []; foreach ($inventory['units'] as $unit) if ($unit['external_id'] !== '') {
@@ -50,13 +52,13 @@ function aq_channel_report_html(array $inventory): void {
     }
     $seen = [];
     if (($report['offers_status'] ?? '') === 'success') {
-    echo '<div class="aq-info-table-wrap" tabindex="0" role="region" aria-label="Oferte observate în 5starDesk"><table class="widefat striped aq-channel-table"><caption class="screen-reader-text">Oferte observate în 5starDesk</caption><thead><tr><th>Ofertă 5starDesk</th><th>ID / plan</th><th>Cameră locală</th><th>Total sejur</th><th>Stoc returnat</th></tr></thead><tbody>';
+    echo '<div class="aq-info-table-wrap" tabindex="0" role="region" aria-label="Oferte observate în 5starDesk"><table class="widefat striped aq-channel-table"><caption class="screen-reader-text">Oferte observate în 5starDesk</caption><thead><tr><th>Ofertă 5starDesk</th><th>ID / plan</th><th>Cameră din asocierea locală</th><th>Total sejur</th><th>Stoc returnat</th></tr></thead><tbody>';
     foreach ($report['offers'] ?? [] as $offer) {
         $seen[] = $offer['id']; $unit = $local[$offer['id']] ?? null;
         echo '<tr><td>' . esc_html($offer['name']) . '<small>' . esc_html($offer['rate_name']) . '</small></td><td>' . esc_html($offer['id'] . ' / ' . $offer['rate_id']) . '</td><td>' . esc_html($unit ? $unit['number'] . (!empty($unit['ambiguous']) ? ' — asociere ambiguă' : '') : 'ID neasociat') . '</td><td>' . esc_html(aq_pricing_decimal($offer['price_cents']) . ' ' . $currency) . '</td><td>' . esc_html((string) $offer['count']) . (!empty($offer['grouped']) ? ' · grupat' : '') . '</td></tr>';
     }
     if (empty($report['offers'])) echo '<tr><td colspan="5">Nicio ofertă observată pentru acest scenariu.</td></tr>';
-    echo '</tbody></table></div><p class="aq-info-help">Totalul sejurului nu este tarif pe noapte sau avans. Stocurile returnate sub ID-uri reprezentative nu se însumează între planuri sau camere. ID-ul observat nu garantează atribuirea acelui număr fizic.</p>';
+    echo '</tbody></table></div><p class="aq-info-help">Totalul sejurului nu este tarif pe noapte sau avans. Stocurile returnate sub ID-uri reprezentative nu se însumează între planuri sau camere. Numărul local provine din configurația existentă, nu din identificarea fizică returnată de API. ID-ul observat nu garantează atribuirea acelui număr fizic.</p>';
     $missing = []; foreach ($local as $id => $unit) if (!in_array((string) $id, $seen, true)) $missing[] = $unit['number'];
     if ($missing) echo '<p>Camere neobservate în această interogare: ' . esc_html(implode(', ', $missing)) . '. Absența unei oferte nu invalidează asocierea.</p>';
     } elseif (($report['offers_status'] ?? '') === 'not_requested') {
@@ -74,7 +76,7 @@ function aq_channel_page(): void {
     if (is_wp_error($inventory)) { echo '<div class="wrap"><h1>Channel manager</h1><p>' . esc_html($inventory->get_error_message()) . '</p></div>'; return; }
     $tab = is_string($_GET['tab'] ?? null) && isset(aq_channel_tabs()[$_GET['tab']]) ? $_GET['tab'] : 'connection';
     $notice = get_transient('aq_channel_notice_' . get_current_user_id()); delete_transient('aq_channel_notice_' . get_current_user_id());
-    $proposed = aq_channel_proposed_units($inventory); $mappings = (array) get_option('aq_channel_mappings', []); $effective = aq_channel_effective_mappings(); $report = get_option('aq_channel_report', []);
+    $proposed = aq_channel_proposed_units($inventory); $mappings = (array) get_option('aq_channel_mappings', []); $effective = aq_channel_effective_mappings(); $report = get_option('aq_channel_report', []); $discovery = aq_channel_discovery();
     foreach ($notice['mapping']['units'] ?? [] as $id => $row) if (isset($proposed[$id]) && is_array($row)) $proposed[$id] = array_replace($proposed[$id], $row);
     foreach ($notice['mapping']['types'] ?? [] as $stable => $row) if (isset($inventory['types'][$stable]) && is_array($row)) $mappings[$stable] = array_replace(is_array($mappings[$stable] ?? null) ? $mappings[$stable] : [], $row);
     $keys = aq_channel_keys(); $configured = !is_wp_error($keys) && is_string($keys['t'] ?? null) && is_string($keys['t1'] ?? null) && $keys['t'] !== '' && $keys['t1'] !== '';
@@ -105,14 +107,25 @@ function aq_channel_page(): void {
             }
             echo '</tbody></table></div>';
         } elseif ($key === 'categories') {
-            echo '<p class="aq-info-help">Reprezentantul trebuie să fie ID-ul unei camere fizice din categoria respectivă, conform răspunsului 5starDesk. Nu alegem automat primul ID sau un plan tarifar. Numele de calendar și planurile se verifică separat.</p>';
+            echo '<p class="aq-info-help">Alege oferta și planul returnate de 5starDesk pentru fiecare categorie. Lista depinde de perioada și ocuparea citite; camerele ocupate, restricționate sau grupate pot lipsi. Salvarea din această filă păstrează asocierile camerelor fizice. Selecția nu atribuie ID-ul unei camere fizice și nu confirmă disponibilitatea pentru o rezervare.</p>';
+            echo '<p><button form="aq-channel-read-form" type="submit" name="kind" value="inventory" class="button">Citește din 5starDesk</button> <button type="button" class="button-link" data-channel-open="check">Schimbă perioada și persoanele</button></p><p class="aq-info-help">Perioadă de citire: ' . esc_html($read['checkin'] . ' — ' . $read['checkout']) . ' · ' . esc_html((string) $read['adults']) . ' adulți · vârste copii: ' . esc_html($read['ages'] ?: 'fără copii') . '.</p>';
+            echo '<p class="aq-info-help">' . ($discovery['offers'] ? 'Oferte observate la ' . esc_html($discovery['at']) . '. Selectează explicit oferta; nu asociem automat după nume sau ordinea rândurilor.' : 'Nu există o listă de oferte utilizabilă pentru conexiunea curentă. Citește din 5starDesk; asocierile salvate rămân păstrate.') . '</p>';
+            echo '<input type="hidden" form="aq-channel-mapping-form" name="discovery_revision" value="' . esc_attr($discovery['revision']) . '">';
             foreach ($inventory['types'] as $stable => $type) {
                 $row = is_array($mappings[$stable] ?? null) ? $mappings[$stable] : [];
-                echo '<section class="aq-item-editor"><h3>' . esc_html($type['name']) . '</h3><p>Camere: ' . esc_html(implode(', ', $type['numbers'])) . ' · ' . (!empty($effective[$stable]['effective_confirmed']) ? 'Asociere confirmată manual' : 'Asociere neconfirmată / de verificat') . '</p><div class="aq-info-fields">';
-                aq_channel_field('types[' . $stable . '][representative_id]', 'ID reprezentativ 5starDesk', $row['representative_id'] ?? $type['external_id'], 'aq-channel-mapping-form', 'text', 'inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20"');
-                aq_channel_field('types[' . $stable . '][calendar_name]', 'Nume exact din calendar', $row['calendar_name'] ?? '', 'aq-channel-mapping-form', 'text', 'list="aq-channel-calendar-names" maxlength="255"');
+                echo '<section class="aq-item-editor" data-channel-category><h3>' . esc_html($type['name']) . '</h3><p>Camere: ' . esc_html(implode(', ', $type['numbers'])) . ' · ' . (!empty($effective[$stable]['effective_confirmed']) ? 'Asociere confirmată manual' : 'Asociere neconfirmată / de verificat') . '</p>';
+                $savedId = $row['representative_id'] ?? $type['external_id']; $savedRate = $row['rate_id'] ?? '';
+                echo '<p class="aq-info-help">Asociere păstrată: ' . esc_html(($row['offer_name'] ?? '') . ' / ' . ($row['rate_name'] ?? '') . ' · ID ' . ($savedId ?: '—') . ' / plan ' . ($savedRate ?: '—')) . '.</p><label class="aq-info-field"><span>Ofertă și plan 5starDesk pentru ' . esc_html($type['name']) . '</span><select form="aq-channel-mapping-form" name="types[' . esc_attr($stable) . '][offer_selection]" data-channel-offer><option value="">Păstrează asocierea existentă / fără selecție nouă</option>';
+                foreach ($discovery['offers'] as $choiceKey => $choice) echo '<option value="' . esc_attr($choiceKey) . '" ' . selected($row['offer_selection'] ?? '', $choiceKey, false) . ' data-offer-id="' . esc_attr($choice['id']) . '" data-rate-id="' . esc_attr($choice['rate_id']) . '">' . esc_html($choice['name'] . ' — ' . $choice['rate_name'] . ' — ID ' . $choice['id'] . ' / plan ' . $choice['rate_id']) . '</option>';
+                echo '</select></label><div class="aq-info-fields">';
+                aq_channel_field('types[' . $stable . '][representative_id]', 'ID ofertă 5starDesk (detalii / asociere manuală)', $row['representative_id'] ?? $type['external_id'], 'aq-channel-mapping-form', 'text', 'inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20"');
+                $calendarName = $row['calendar_name'] ?? '';
+                echo '<label class="aq-info-field"><span>Nume din calendar pentru ' . esc_html($type['name']) . '</span><select form="aq-channel-mapping-form" name="types[' . esc_attr($stable) . '][calendar_name]"><option value="">Alege numele din calendar</option>';
+                $calendarNames = $discovery['names']; if ($calendarName !== '' && !in_array($calendarName, $calendarNames, true)) $calendarNames[] = $calendarName;
+                foreach ($calendarNames as $name) echo '<option value="' . esc_attr($name) . '" ' . selected($calendarName, $name, false) . '>' . esc_html($name) . '</option>';
+                echo '</select></label>';
                 aq_channel_field('types[' . $stable . '][rate_id]', 'ID plan tarifar', $row['rate_id'] ?? '', 'aq-channel-mapping-form', 'text', 'list="aq-channel-rate-ids" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20"');
-                echo '</div><label><input form="aq-channel-mapping-form" type="checkbox" name="types[' . esc_attr($stable) . '][confirmed]" value="1" ' . checked(!empty($row['confirmed']), true, false) . '> Confirm reprezentantul, planul și numele de calendar pentru această categorie</label></section>';
+                echo '</div><label><input form="aq-channel-mapping-form" type="checkbox" name="types[' . esc_attr($stable) . '][confirmed]" value="1" ' . checked(!empty($row['confirmed']), true, false) . '> Confirm oferta, planul și numele de calendar pentru această categorie</label></section>';
             }
         } else {
             echo '<p class="aq-info-help">Scenariu de citire, fără date de client. Folosește o perioadă în care există tarife în 5starDesk. Camerele pot lipsi din răspuns dacă sunt ocupate, restricționate sau grupate sub alt reprezentant.</p><div class="aq-info-fields">';
@@ -137,6 +150,7 @@ function aq_channel_page(): void {
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" id="aq-channel-' . $form . '-form">';
         wp_nonce_field('aq_channel_' . $form, 'aq_channel_' . $form . '_nonce', false);
         echo '<input type="hidden" name="action" value="aq_channel_' . $form . '">';
+        if ($form === 'mapping') echo '<input type="hidden" name="mapping_scope" value="' . ($tab === 'physical' ? 'physical' : 'categories') . '">';
         if ($form !== 'read') echo '<input type="hidden" name="revision" value="' . esc_attr($form === 'connection' ? aq_channel_connection_revision() : aq_channel_mapping_revision()) . '"><input type="hidden" name="' . $form . '_present" value="1">';
         echo '</form>';
     }

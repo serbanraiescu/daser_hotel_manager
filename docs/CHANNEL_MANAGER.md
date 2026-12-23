@@ -11,7 +11,7 @@ Pagina Aquarius Hotel → Channel manager păstrează separat conexiunea, catego
 3. În Camere fizice, verifică numerele, categoriile și ID-urile propuse din proiect. Bifează confirmarea de sub tabel și salvează asocierile. Nicio propunere nu este aplicată automat.
 4. Testează conexiunea; această acțiune face numai get_calendar pentru intervalul ales în Verificare.
 5. În Verificare, alege perioada și scenariul de adulți/vârste, apoi citește calendarul și ofertele. Această acțiune face cel mult un get_calendar și un get_avail, fără retry.
-6. În Categorii, completează reprezentantul fizic observat în categoria respectivă, planul și numele exact din calendar. Confirmă manual doar asocierile verificate, apoi salvează formularul de asocieri.
+6. În Categorii, apasă „Citește din 5starDesk” sau folosește ultima citire reușită pentru aceeași conexiune. Selectează perechea ofertă/plan și numele exact din calendar pentru fiecare categorie. Confirmă manual și salvează. Lista este limitată la perioada/ocuparea citite; nu este inventarul complet al camerelor fizice.
 
 Cheile și asocierile folosesc formulare separate. O verificare folosește exclusiv configurația deja salvată. Nu se deduc planuri sau ID-uri reprezentative din ordinea rândurilor și nu se atribuie arbitrar primul ID al categoriei.
 
@@ -72,3 +72,15 @@ AQ_TEST_CHANNEL=1 extinde fixture-ul WordPress izolat din aquarius_laravel_test/
 ## Diagnostic 1.6.2
 
 Formularul păstrează ultimul scenariu valid și raportul arată adulții și vârstele copiilor trimise efectiv. Parametrii cererii rămân checkin/checkout ISO, adulti, copii și varste_copii. Calendarul disponibil nu confirmă eligibilitatea unei oferte pentru ocuparea și planul cerut. Motivul incidentului real nu poate fi dedus din vechiul cod generic pms_rejected; trebuie repetată verificarea după instalarea corecției. Nu au fost folosite chei sau apeluri reale în teste.
+
+## Lista de asociere 1.7.0
+
+Alegerile sunt construite exclusiv din ultimul raport cu calendar și oferte reușite pentru conexiunea curentă. Raportul nou include revizia conexiunii; un raport 1.6.2 poate fi reutilizat numai dacă revizia completă încă se potrivește. Lista nu constituie cache pentru booking și nu dovedește eligibilitatea ofertei pentru o rezervare viitoare. Nu se inventează apeluri de inventar sau date lipsă. Schimbarea conexiunii invalidează alegerile și confirmările bazate pe oferte.
+
+La salvare, serverul rezolvă perechea din lista observată, verifică amprenta listei și numele de calendar și repetă validarea sub lock. Nu are încredere în ID-uri completate prin JavaScript. Reîmprospătarea nereușită nu șterge asocierile deja salvate; modificarea listei într-un alt tab cere reîncărcare pentru o selecție nouă. Nu se auto-selectează o ofertă după asemănarea numelui. Datele istorice rămân păstrate.
+
+## Mesaje pentru clienți
+
+`aq_channel_public_notice(WP_Error)` produce numai coduri publice și texte fixe pentru sejur minim, ocupare, indisponibilitate, selecție invalidă și indisponibilitate tehnică. Nu returnează explicația furnizorului, mesajul privat al erorii, ID-uri, chei sau date din raport. Numărul minim de nopți este extras numai când explicația confirmă explicit o valoare unică în nopți; valorile ambigue, exprimate în zile sau negate/condiționate primesc mesajul general. Panoul oferă o previzualizare lângă explicația redactată.
+
+Tema actuală trimite spre contact și nu execută o căutare publică în PMS. Funcția este pregătită pentru viitorul formular și nu introduce un endpoint public, nu activează rezervările și nu publică raportul administrativ.

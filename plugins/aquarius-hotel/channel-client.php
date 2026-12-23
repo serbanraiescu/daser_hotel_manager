@@ -171,21 +171,51 @@ function aq_channel_offers(array $data) {
     }
     return $rows;
 }
+// Public output is a fixed vocabulary. Never forward provider_detail or the private error message.
+function aq_channel_public_notice(WP_Error $error): array {
+    $reason = $error->get_error_code();
+    $notice = ['code' => 'temporarily_unavailable', 'message' => 'Nu putem verifica disponibilitatea momentan. Încearcă din nou sau contactează recepția.'];
+    if ($reason === 'aq_channel_pms_minimum_stay') {
+        $notice = ['code' => 'minimum_stay', 'message' => 'Pentru perioada aleasă se aplică o durată minimă a sejurului. Încearcă un sejur mai lung sau contactează recepția.'];
+        $data = $error->get_error_data(); $detail = is_array($data) && is_string($data['provider_detail'] ?? null) ? strtolower(remove_accents($data['provider_detail'])) : '';
+        preg_match_all('/\b(?:sejur(?:ul)?\s+minim(?:um)?(?:\s+este)?(?:\s+de)?|minimum\s+stay(?:\s+is)?(?:\s+of)?|minim(?:um)?(?:\s+de)?)\s*[:=]?\s*([1-9][0-9]{0,2})\s*(?:nopti|noapte|nights?|zile|days?)\b/u', $detail, $matches);
+        $nights = array_unique($matches[1]);
+        // Days are intentionally excluded: nights are the booking unit and cannot be inferred.
+        if (count($nights) === 1 && !preg_match('/\b(?:zile|days?)\b/u', $detail) && !preg_match('/\b(?:nu|not|fara|without|except|exceptie|exceptii|pana|until|maximum|maxim|sau|or|daca|if|cand|when)\b/u', $detail)) {
+            $minimum = (int) reset($nights);
+            if ($minimum >= 1 && $minimum <= 299) {
+                $notice['minimum_nights'] = $minimum;
+                $notice['message'] = 'Pentru perioada aleasă este necesar un sejur de minimum ' . $minimum . ($minimum === 1 ? ' noapte.' : ' nopți.');
+            }
+        }
+    } elseif ($reason === 'aq_channel_pms_occupancy') {
+        $notice = ['code' => 'occupancy', 'message' => 'Nu am găsit o cameră pentru această combinație de adulți și copii. Încearcă mai multe camere sau modifică selecția.'];
+    } elseif (in_array($reason, ['aq_channel_pms_unavailable', 'aq_channel_pms_rates', 'aq_channel_pms_restrictions'], true)) {
+        $notice = ['code' => 'unavailable', 'message' => 'Nu am găsit disponibilitate pentru selecția ta. Încearcă alte date.'];
+    } elseif (in_array($reason, ['aq_channel_dates', 'aq_channel_people'], true)) {
+        $notice = ['code' => 'invalid_selection', 'message' => 'Verifică datele sejurului și numărul de adulți și copii, apoi încearcă din nou.'];
+    }
+    return $notice;
+}
 function aq_channel_effective_mappings(): array {
     $inventory = aq_channel_inventory(); if (is_wp_error($inventory)) return [];
     $frequency = []; foreach ($inventory['units'] as $unit) if ($unit['external_id'] !== '') $frequency[$unit['external_id']] = ($frequency[$unit['external_id']] ?? 0) + 1;
     $result = (array) get_option('aq_channel_mappings', []);
+    $representatives = []; foreach ($result as $row) if (is_array($row) && !empty($row['confirmed']) && is_string($row['representative_id'] ?? null)) $representatives[$row['representative_id']] = ($representatives[$row['representative_id']] ?? 0) + 1;
     foreach ($result as $stable => &$mapping) {
         if (!is_array($mapping)) { $mapping = ['effective_confirmed' => false]; continue; }
         $ids = []; foreach ($inventory['units'] as $unit) if ($unit['type'] === $stable && $unit['external_id'] !== '') $ids[] = $unit['external_id'];
-        $mapping['effective_confirmed'] = !empty($mapping['confirmed']) && isset($inventory['types'][$stable]) && ($frequency[$mapping['representative_id'] ?? ''] ?? 0) === 1 && $inventory['types'][$stable]['external_id'] === ($mapping['representative_id'] ?? '') && in_array($mapping['representative_id'] ?? '', $ids, true) && !empty($mapping['calendar_name']) && !empty($mapping['rate_id']);
+        $sourceValid = ($mapping['association_kind'] ?? '') === 'offer'
+            ? is_string($mapping['connection_revision'] ?? null) && hash_equals(aq_channel_connection_revision(), $mapping['connection_revision'])
+            : ($frequency[$mapping['representative_id'] ?? ''] ?? 0) === 1 && in_array($mapping['representative_id'] ?? '', $ids, true);
+        $mapping['effective_confirmed'] = !empty($mapping['confirmed']) && isset($inventory['types'][$stable]) && ($representatives[$mapping['representative_id'] ?? ''] ?? 0) === 1 && $sourceValid && $inventory['types'][$stable]['external_id'] === ($mapping['representative_id'] ?? '') && !empty($mapping['representative_id']) && !empty($mapping['calendar_name']) && !empty($mapping['rate_id']);
     } unset($mapping);
     return $result;
 }
 function aq_channel_diagnose(array $input, bool $offers = true) {
     if (!current_user_can('manage_options')) return new WP_Error('aq_channel_access', 'Acces interzis.');
     $stay = aq_channel_stay($input); if (is_wp_error($stay)) return $stay;
-    $report = ['at' => gmdate('c'), 'revision' => aq_channel_revision(), 'stay' => $stay, 'read_only' => true, 'calendar' => null, 'offers' => [], 'calendar_status' => 'pending', 'offers_status' => $offers ? 'pending' : 'not_requested'];
+    $report = ['at' => gmdate('c'), 'revision' => aq_channel_revision(), 'connection_revision' => aq_channel_connection_revision(), 'stay' => $stay, 'read_only' => true, 'calendar' => null, 'offers' => [], 'calendar_status' => 'pending', 'offers_status' => $offers ? 'pending' : 'not_requested'];
     $calendar = aq_channel_request('get_calendar', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout']]);
     if (!is_wp_error($calendar)) {
         $calendar = aq_channel_calendar($calendar, $stay);

@@ -160,6 +160,47 @@ try {
     update_option('aq_channel_connection', ['read_enabled' => false]); $beforeCalls = count($calls);
     aeq(is_wp_error(aq_channel_request('get_calendar', $stay)) && count($calls) === $beforeCalls, 'Disabled read mode performs no external calls');
     update_option('aq_channel_connection', ['read_enabled' => true]); $report = aq_channel_diagnose($stay);
+    $discovered = aq_channel_discovery();
+    aeq(isset($discovered['offers']['12379:20001']) && $discovered['names'] === ['TEST calendar deluxe'], 'Discovery contains only observed ID/plan pairs and exact calendar names');
+    $beforeMappings = get_option('aq_channel_mappings', []); $beforeInventory = aq_channel_inventory();
+    $beforeCategoryIds = []; foreach ($beforeInventory['types'] as $stable => $type) $beforeCategoryIds[$stable] = $type['external_id'];
+    $selectRequest = aq_channel_mapping_request();
+    $selectRequest['discovery_revision'] = $discovered['revision'];
+    $selectRequest['mapping_scope'] = 'categories';
+    $selectRequest['units'][$room]['external_id'] = '999999';
+    $selectRequest['units'][$room]['type'] = 'aq-room-02';
+    $selectRequest['types']['aq-room-01']['confirmed'] = '';
+    $selectRequest['types']['aq-room-02'] = ['representative_id' => '', 'rate_id' => '', 'calendar_name' => 'TEST calendar deluxe', 'confirmed' => '1', 'offer_selection' => '12379:20001'];
+    $forged = $selectRequest; $forged['types']['aq-room-02']['offer_selection'] = '999999:20001';
+    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'Unobserved pair cannot be injected into a dropdown save');
+    $forged = $selectRequest; $forged['discovery_revision'] = str_repeat('0', 64);
+    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'Replaced discovery list invalidates a stale selection');
+    $forged = $selectRequest; $forged['types']['aq-room-02']['calendar_name'] = 'Guessed calendar';
+    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'New offer mapping requires an exact observed calendar name');
+    $forged = $selectRequest; $forged['types']['aq-room-01']['confirmed'] = '1';
+    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'One representative cannot confirm two local categories');
+    aeq(aq_channel_save_mapping($selectRequest) === true, 'Observed offer and plan save without JavaScript or a matching physical room');
+    $savedOffer = get_option('aq_channel_mappings')['aq-room-02'];
+    aeq($savedOffer['representative_id'] === '12379' && $savedOffer['rate_id'] === '20001' && $savedOffer['association_kind'] === 'offer' && aq_channel_effective_mappings()['aq-room-02']['effective_confirmed'], 'Server resolves observed IDs and records category-level provenance');
+    aeq(aq_channel_inventory()['units'] === $beforeInventory['units'], 'Selecting a category offer does not remap any physical room or its parent');
+    aeq(isset(aq_channel_discovery()['offers']['12379:20001']), 'Mapping save does not discard observations made with the same connection');
+    $keepRequest = aq_channel_mapping_request();
+    $forged = $keepRequest; $forged['types']['aq-room-02']['calendar_name'] = 'Injected calendar';
+    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'Saved offer provenance cannot validate an unobserved replacement calendar name');
+    $failedRead = $report; $failedRead['offers_status'] = 'aq_channel_network'; $failedRead['offers'] = []; update_option('aq_channel_report', $failedRead, false);
+    aeq(aq_channel_discovery()['offers'] === [] && aq_channel_save_mapping($keepRequest) === true && aq_channel_effective_mappings()['aq-room-02']['effective_confirmed'], 'Failed refresh offers no choices but preserves the saved category association');
+    update_option('aq_channel_report', $report, false);
+    $oldSettings = get_option('aq_channel_connection'); update_option('aq_channel_connection', ['read_enabled' => false]);
+    aeq(aq_channel_discovery()['offers'] === [] && !aq_channel_effective_mappings()['aq-room-02']['effective_confirmed'] && is_wp_error(aq_channel_save_mapping(aq_channel_mapping_request())), 'Changed connection invalidates discovery and requires reconfirming observed associations');
+    update_option('aq_channel_connection', $oldSettings);
+    update_option('aq_channel_mappings', $beforeMappings, false);
+    foreach ($beforeInventory['types'] as $stable => $type) update_post_meta($type['id'], '_aq_external_id', $beforeCategoryIds[$stable]);
+    update_option('aq_channel_report', $report, false);
+    $legacyReport = $report; unset($legacyReport['connection_revision']); update_option('aq_channel_report', $legacyReport, false);
+    aeq(isset(aq_channel_discovery()['offers']['12379:20001']), 'Existing 1.6.2 successful report can populate choices when the full configuration still matches');
+    $legacyReport['revision'] = str_repeat('0', 64); update_option('aq_channel_report', $legacyReport, false);
+    aeq(aq_channel_discovery()['offers'] === [], 'Legacy report from a different configuration is never reused as current choices');
+    update_option('aq_channel_report', $report, false);
 } finally { remove_filter('pre_http_request', $mock, 10); }
 aeq(get_option('aq_pricing') === $snapshotPricing && get_post_meta($category, '_aq_gallery', true) === $snapshotGallery, 'Provider diagnostics never import local prices or change photos');
 $_GET = ['page' => 'aq-channel']; ob_start(); aq_channel_page(); $channelHtml = ob_get_clean();
@@ -167,6 +208,17 @@ aeq(substr_count($channelHtml, 'data-channel-tab=') === 4 && str_contains($chann
 aeq(!str_contains($channelHtml, 'fixture-read-key') && !str_contains($channelHtml, 'fixture-read-token') && str_contains($channelHtml, 'value="" autocomplete="new-password"'), 'Saved credentials never rehydrate into form HTML or reports');
 $recovery = aq_channel_recover_mapping(['t' => 'fixture-read-key', 'aq_channel_mapping_nonce' => 'DO-NOT-STORE', 'units' => [$room => ['type' => 'aq-room-01', 'external_id' => ['bad']]], 'types' => ['aq-room-01' => ['representative_id' => '12379', 'rate_id' => '20001', 'calendar_name' => 'TEST fixture-read-token']]]);
 aeq(!isset($recovery['t'], $recovery['aq_channel_mapping_nonce'], $recovery['units'][$room]['external_id']) && !str_contains(serialize($recovery), 'fixture-read-token'), 'Mapping recovery excludes credentials, nonce and malformed IDs, and redacts echoed secrets');
+$public = aq_channel_public_notice(new WP_Error('aq_channel_pms_minimum_stay', 'secret private error', ['provider_detail' => 'Sejurul minim este de 3 nopti.']));
+aeq($public['code'] === 'minimum_stay' && $public['minimum_nights'] === 3 && !str_contains(serialize($public), 'secret'), 'Public minimum stay notice includes only an explicit nights value and fixed customer copy');
+foreach (['Durata minima neconfirmata', 'Minimum stay is 2 nights or minimum stay is 3 nights', 'Sejur minim 3 zile', 'Nu se aplica sejur minim 3 nopti'] as $detail) {
+    $public = aq_channel_public_notice(new WP_Error('aq_channel_pms_minimum_stay', '', ['provider_detail' => $detail]));
+    aeq(!isset($public['minimum_nights']), 'Ambiguous, missing, day-based or negated minimum cannot invent a night count');
+}
+foreach (['aq_channel_pms_occupancy' => 'occupancy', 'aq_channel_pms_unavailable' => 'unavailable', 'aq_channel_pms_restrictions' => 'unavailable', 'aq_channel_pms_authentication' => 'temporarily_unavailable', 'aq_channel_status_flag' => 'temporarily_unavailable', 'aq_channel_people' => 'invalid_selection'] as $reason => $publicCode) {
+    $public = aq_channel_public_notice(new WP_Error($reason, 'private fixture-read-token', ['provider_detail' => '<script>private arbitrary text</script> fixture-read-key']));
+    aeq($public['code'] === $publicCode && !str_contains(serialize($public), 'fixture') && !str_contains(serialize($public), 'private'), 'Customer notice never forwards provider or private error text: ' . $reason);
+}
+aeq(str_contains($rejectedHtml, 'Mesaj pentru client (previzualizare)'), 'Administrator can preview the public-safe explanation beside the private redacted detail');
 $pagenow = 'admin.php'; $plugin_page = 'aq-channel'; $typenow = ''; $parent_file = '';
 $hook = get_plugin_page_hook($plugin_page, $pagenow);
 aeq($hook && has_action($hook, 'aq_channel_page') !== false && user_can_access_admin_page(), 'Channel manager route is registered after its WordPress parent menu');
