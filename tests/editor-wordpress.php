@@ -163,6 +163,7 @@ try {
     if (getenv('AQ_TEST_FACILITIES_SEED') === '1') require __DIR__ . '/catalog-seed-cases.php';
     if (getenv('AQ_TEST_PRICING') === '1') require __DIR__ . '/pricing-cases.php';
     if (getenv('AQ_TEST_CHANNEL') === '1') require __DIR__ . '/channel-cases.php';
+    if (getenv('AQ_TEST_BOOKING') === '1') require __DIR__ . '/booking-cases.php';
     $output = getenv('AQ_EDITOR_PREVIEW_DIR');
     if ($output) {
         if (!is_dir($output)) mkdir($output, 0777, true);
@@ -172,10 +173,12 @@ try {
         $styles .= file_get_contents($repo . '/plugins/aquarius-hotel/hotel-info.css');
         $styles .= file_get_contents($repo . '/plugins/aquarius-hotel/pricing.css');
         $styles .= file_get_contents($repo . '/plugins/aquarius-hotel/channel.css');
+        $styles .= file_get_contents($repo . '/plugins/aquarius-hotel/booking.css');
         $styles .= '@font-face{font-family:dashicons;src:url(data:font/woff2;base64,' . base64_encode(file_get_contents(ABSPATH . 'wp-includes/fonts/dashicons.woff2')) . ') format("woff2")}body{background:#f0f0f1;margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.aq-editor{margin:24px;padding:0}.wrap h1{float:none}';
         $scripts = '';
         foreach (['wp-includes/js/jquery/jquery.min.js', 'wp-includes/js/jquery/ui/core.min.js', 'wp-includes/js/jquery/ui/mouse.min.js', 'wp-includes/js/jquery/ui/sortable.min.js'] as $file) $scripts .= '<script>' . file_get_contents(ABSPATH . $file) . '</script>';
         foreach (['admin.js', 'room-editor.js', 'hotel-info.js', 'pricing.js', 'channel.js'] as $file) $scripts .= '<script>' . file_get_contents($repo . '/plugins/aquarius-hotel/' . $file) . '</script>';
+        if (getenv('AQ_TEST_BOOKING') === '1') foreach (['booking' => $bookingHtml, 'booking-admin' => $bookingAdminHtml] as $label => $html) file_put_contents($output . '/' . $label . '.html', '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TEST rezervări</title><style>' . $styles . '</style></head><body>' . ($label === 'booking' ? $html : '<main>' . $html . '</main>') . '</body></html>');
         if (getenv('AQ_TEST_CHANNEL') === '1') {
             $_GET = ['page' => 'aq-channel']; ob_start(); aq_channel_page(); $html = ob_get_clean();
             file_put_contents($output . '/channel.html', '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TEST Channel manager</title><style>' . $styles . '</style></head><body class="wp-admin wp-core-ui"><main>' . $html . '</main>' . $scripts . '</body></html>');

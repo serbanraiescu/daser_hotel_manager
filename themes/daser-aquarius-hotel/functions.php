@@ -7,7 +7,7 @@ function aq_theme_html(string $html):string {
     foreach(['_astro','images','icons'] as $dir)$html=str_replace('/'.$dir.'/',get_theme_file_uri('assets/'.$dir.'/'),$html);
     $html=preg_replace_callback('/\b(href|action)="\/(?!\/)([^"]*)"/',fn($m)=>$m[1].'="'.esc_url(home_url('/'.$m[2])).'"',$html);
     // Booking is intentionally not wired to the old Laravel client or localhost.
-    $html=preg_replace('/<div class="aq-booking"[^>]*>[\s\S]*?<\/form>\s*<\/div>/', '<div class="aq-wp-notice" id="rezervare-engine"><a class="button" href="'.esc_url(home_url('/contact/')).'">Contact pentru rezervări</a><p>Versiune de test: rezervarea online este în curs de migrare.</p></div>', $html);
+    $html=preg_replace('/<div class="aq-booking"[^>]*>[\s\S]*?<\/form>\s*<\/div>/', aq_theme_booking_entry(), $html);
     $html=aq_theme_replace_booking($html);
     $s=get_option('aq_general',[]);
     $logo=(int)get_theme_mod('custom_logo');
@@ -45,10 +45,14 @@ function aq_theme_contact():void {
 }
 add_action('wp_head',function(){if(is_singular()){$description=get_post_meta(get_queried_object_id(),'_aq_seo_description',true);if($description)echo '<meta name="description" content="'.esc_attr($description).'">';}});
 
+function aq_theme_booking_entry(): string {
+    if (current_user_can('manage_options') && function_exists('aq_booking_preview_url')) return '<div class="aq-wp-notice" id="rezervare-engine"><a class="button" href="' . esc_url(aq_booking_preview_url()) . '">Testează disponibilitatea și rezervarea</a><p>Previzualizare administrator. Landingul rămâne activ pentru vizitatori.</p></div>';
+    return '<div class="aq-wp-notice" id="rezervare-engine"><a class="button" href="' . esc_url(home_url('/contact/')) . '">Contact pentru rezervări</a><p>Rezervarea online este în curs de migrare.</p></div>';
+}
 function aq_theme_replace_booking(string $html):string {
     if(!preg_match('/<div\b[^>]*data-booking-bar[^>]*>/', $html,$found,PREG_OFFSET_CAPTURE))return $html;
     $start=$found[0][1];preg_match_all('/<\/?div\b[^>]*>/',substr($html,$start),$tags,PREG_OFFSET_CAPTURE);$depth=0;
-    foreach($tags[0] as [$tag,$offset]){$depth+=str_starts_with($tag,'</')?-1:1;if($depth===0)return substr_replace($html,'<div class="aq-wp-notice" id="rezervare-engine"><a class="button" href="'.esc_url(home_url('/contact/')).'">Contact pentru rezervări</a><p>Rezervarea online este în curs de migrare.</p></div>',$start,$offset+strlen($tag));}
+    foreach($tags[0] as [$tag,$offset]){$depth+=str_starts_with($tag,'</')?-1:1;if($depth===0)return substr_replace($html,aq_theme_booking_entry(),$start,$offset+strlen($tag));}
     return $html;
 }
 

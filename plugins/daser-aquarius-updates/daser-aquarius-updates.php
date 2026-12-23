@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Daser Aquarius — Actualizări
  * Description: Actualizări manuale pentru tema și modulele Aquarius din release-uri GitHub versionate.
- * Version: 1.7.0
+ * Version: 1.8.0
  * Requires at least: 6.4
  * Requires PHP: 8.3
  * Author: Daser

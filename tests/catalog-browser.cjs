@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
     try {
         for (const width of [1440, 768, 390]) {
             await page.setViewportSize({ width, height: 1000 });
-            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel', 'channel-error', 'channel-rejected']) {
+            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel', 'channel-error', 'channel-rejected', 'booking', 'booking-admin']) {
                 await page.goto('http://127.0.0.1:4340/' + file + '.html');
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, file + ' horizontal overflow at ' + width);
                 if (file.startsWith('hotel-')) {
@@ -75,6 +75,32 @@ const assert = require('node:assert/strict');
                     assert(await page.locator('#aq-pricing-panel-payment').isVisible());
                     await page.locator('[name="pricing[deposit_percent]"]').fill('25');
                     await page.locator('[data-pricing-tab="rates"]').click();
+                } else if (file === 'booking' || file === 'booking-admin') {
+                    assert.equal((await page.content()).includes('fixture-read-token'), false);
+                    assert.equal((await page.content()).includes('customer@example.invalid'), false);
+                    if (file === 'booking') {
+                        const searchForm = page.locator('form').first();
+                        assert.equal(await searchForm.locator('[name="action"]').inputValue(), 'aq_booking_search');
+                        assert.equal(await page.locator('[name="ages"]').inputValue(), '12,13');
+                        assert((await page.locator('[name="offer_key"]').innerText()).includes('1234.56 RON'));
+                        assert((await page.locator('.aq-booking-offers').innerText()).includes('1234.56 RON'));
+                        await page.locator('[name="offer_key"]').selectOption('aq-room-01:20001');
+                        assert.equal(await page.locator('[name="email"]').inputValue(), '');
+                        const localForm = page.locator('form').nth(1);
+                        assert.equal(await localForm.evaluate(form => form.checkValidity()), false);
+                        await page.locator('[name="name"]').fill('TEST Guest');
+                        await page.locator('[name="email"]').fill('guest@example.invalid');
+                        await page.locator('[name="phone"]').fill('0000000000');
+                        assert.equal(await localForm.evaluate(form => form.checkValidity()), true);
+                        assert((await page.locator('body').innerText()).includes('pms_confirmed'));
+                        assert.equal(await page.locator('[name="confirm_real"]').count(), 0);
+                    } else {
+                        assert((await page.locator('body').innerText()).includes('DEZACTIVATĂ'));
+                        assert((await page.locator('body').innerText()).includes('Perioade căutate frecvent'));
+                        assert.equal(await page.locator('[name="action"]').inputValue(), 'aq_booking_settings');
+                        assert.equal(await page.locator('[name="confirm_enable"]').isChecked(), false);
+                        assert.equal(await page.locator('button[value="0"]').count(), 1);
+                    }
                 } else if (file.startsWith('channel')) {
                     for (const tab of ['connection', 'categories', 'physical', 'check']) {
                         await page.locator('[data-channel-tab="' + tab + '"]').click();
@@ -148,6 +174,6 @@ const assert = require('node:assert/strict');
         }
         assert.deepEqual(errors, []);
         fs.writeFileSync(path.join(output, 'browser-audit.json'), JSON.stringify({ errors, results }, null, 2));
-        console.log('24 responsive browser scenarios passed: catalog, rooms, pricing, channel forms/scenarios and safe provider refusals; no serious/critical axe violations.');
+        console.log('30 responsive browser scenarios passed: catalog, rooms, pricing, channel forms/scenarios and safe provider refusals; no serious/critical axe violations.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

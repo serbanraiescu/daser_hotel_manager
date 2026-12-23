@@ -2,7 +2,7 @@
 
 ## Ce este pregătit
 
-Pagina Aquarius Hotel → Channel manager păstrează separat conexiunea, categoriile comerciale, unitățile fizice și observațiile returnate de provider. Sunt disponibile numai verificări administrative de citire. Nu implementează motor de ofertare, rezervări, plăți sau actualizarea tarifelor PMS.
+Pagina Aquarius Hotel → Channel manager păstrează separat conexiunea, categoriile comerciale, unitățile fizice și observațiile returnate de provider. Acest panou rămâne pentru verificări administrative de citire și asocieri. Din 1.8.0, modulul separat [Rezervări de test și istoric](BOOKING_TEST.md) folosește aceste asocieri și are control distinct pentru send_booking. Clientul diagnostic rămâne read-only; nu implementează plăți sau actualizarea tarifelor PMS.
 
 ## Configurare de către administrator
 
@@ -63,7 +63,7 @@ Raportul privat are numai câmpuri allowlist, cu ecourile cheilor redactate. Nu 
 
 ## Limite înainte de booking real
 
-Trebuie verificată conexiunea reală de către administrator, apoi confirmate perioadele/planurile și semantica stocurilor grupate cu 5starDesk. Configurația WordPress de prețuri nu este modificată și nu devine automat sursă de ofertare. send_booking și platit sunt blocate necondiționat înainte de transport. Nicio rezervare, plată sau promisiune de cameră fizică nu rezultă din acest modul.
+Trebuie verificată conexiunea reală de către administrator, apoi confirmate perioadele/planurile și semantica stocurilor grupate cu 5starDesk. Configurația WordPress de prețuri nu este modificată și nu devine automat sursă de ofertare. Clientul diagnostic blochează send_booking și platit înainte de transport. Nicio rezervare, plată sau promisiune de cameră fizică nu rezultă din panoul Channel manager. Calea separată de test administrativ din 1.8.0 este documentată în BOOKING_TEST.md și nu se activează prin acest panou.
 
 ## Testare
 

@@ -1,3 +1,14 @@
+# Aquarius 1.8.0 — Rezervare de test autentificată și istoric pentru rapoarte
+
+- Flux pe site numai pentru administratori, cu landingul păstrat pentru vizitatori: perioadă/persoane, oferte eligibile cu prețuri PMS proaspete, cerere locală și trimitere separată.
+- O cameră per cerere; total exact de sejur din PMS, fără taxe/suplimente locale, avans calculat, încasări sau emailuri automate. Verifică asocierile confirmate și limitele de ocupare PMS/locale.
+- Comutator de trimitere dezactivat implicit, confirmare separată la activare și la fiecare rezervare reală de test. Prețul, moneda, maparea și stocul sunt reverificate; modificările opresc trimiterea.
+- Intenție și revendicare de trimitere persistate înainte de HTTP, chei unice pentru cereri și fără retry. Timeouturile și răspunsurile neclare rămân de reconciliat manual. Nicio rută pentru platit.
+- Istoric persistent în tabele proprii InnoDB: căutări, inclusiv fără oferte/erori, cereri locale, intenții și rezultate PMS. Contactele sunt criptate separat, fără răspunsuri brute sau IP-uri în export.
+- Administrare cu istoric recent și perioade căutate frecvent; toate evenimentele acestei etape sunt marcate ca teste.
+- API GET privat paginat pentru n8n, cu rol dedicat numai citire, filtre UTC și export fără contacte, vârste copii, tokenuri sau rapoarte brute. Landingul permite numai această rută pentru rolul de raportare autentificat.
+- Verificări: 590 aserțiuni WordPress pe DB izolată, 32 updater, 30 scenarii browser la trei lățimi fără probleme axe grave/critice, PHP/JavaScript syntax; transportul PMS este simulat. Nu s-au creat rezervări reale și nu s-a configurat automat un workflow n8n.
+
 # Aquarius 1.7.0 — Selecție oferte PMS și mesaje pentru clienți
 
 - Dropdown cu perechile ofertă/plan observate în 5starDesk, nume și ID-uri vizibile; citire explicită pentru perioada și ocuparea afișate.

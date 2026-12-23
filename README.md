@@ -81,7 +81,7 @@ Cele 13 ID-uri fizice confirmate în proiect apar ca propuneri în fila Camere f
 
 Testează mai întâi conexiunea, apoi citește calendarul și ofertele pentru un scenariu explicit. În fila Categorii selectezi oferta/planul dintr-un dropdown și numele exact din calendar. Salvarea din această filă nu modifică asocierile fizice. Lista este limitată la perioada/ocuparea citite și necesită aceeași conexiune. Asocierile istorice sunt păstrate; nu există potrivire automată după nume. Rezultatele sunt private și istorice; schimbarea configurației cere o nouă verificare. Absența unui ID dintr-o interogare nu îl dezactivează. Stocurile grupate nu se însumează și nu garantează selectarea unei camere fizice exacte. Nu există cron, sincronizare automată sau endpoint public de disponibilitate în acest modul.
 
-Integrarea poate executa numai `get_calendar` și `get_avail`; `send_booking` și `platit` sunt blocate necondiționat înainte de HTTP. Endpointul este fix, HTTPS/TLS verificat, fără redirecturi sau retry automat, timeout total 12 secunde per apel, limită răspuns 2 MB. Un diagnostic complet face maximum două apeluri. Nu există import automat de tarife/capacități, scrieri de prețuri în PMS sau activare a booking-ului/plăților.
+Clientul de diagnostic din Channel manager execută numai `get_calendar` și `get_avail`; respinge `send_booking` și `platit` înainte de HTTP. Din 1.8.0, modulul separat de rezervări de test are o cale controlată pentru `send_booking`, dezactivată implicit; `platit` nu are cale de execuție. Endpointul este fix, HTTPS/TLS verificat, fără redirecturi sau retry automat, timeout total 12 secunde per apel, limită răspuns 2 MB. Un diagnostic complet face maximum două apeluri. Nu există import automat de tarife/capacități, scrieri de prețuri în PMS sau activare a booking-ului/plăților.
 
 Cheile sunt păstrate fără autoload, criptate cu implementarea OpenSSL AES-256-GCM, cu cheie derivată prin HKDF din salturile WordPress și contextul site-ului. Schimbarea salturilor sau mutarea fără configurația privată necesită reintroducerea cheilor. Alternativ se pot defini `DASER_AQUARIUS_5STAR_T` și `DASER_AQUARIUS_5STAR_T1` în configurația privată; câmpurile respective devin ne-editabile în panou. Nu include aceste valori în repository sau în frontend. Rapoartele folosesc whitelist și redacție a ecourilor cheilor; jurnalul reține numai metodă/cod/durată/dată, maximum 20 de intrări. Detalii: [Channel manager](docs/CHANNEL_MANAGER.md).
 
@@ -100,3 +100,13 @@ Backup privat al fișierelor și bazei înaintea unui update pe hosting. Testeaz
 Verificările locale nu înlocuiesc primul test complet de actualizare în WordPress-ul de pe hosting.
 
 Mesajele pentru clienți sunt disponibile prin `aq_channel_public_notice`, cu previzualizare în panou. Textul tehnic al providerului nu este transmis publicului, iar nopțile minime nu sunt inventate. Formularul public live nu este activat de acest update; tema păstrează contactul pentru rezervări.
+
+## Rezervări de test și istoric — 1.8.0
+
+În **Aquarius Hotel → Rezervări și istoric**, deschide fluxul pe site. Numai administratorii autentificați pot căuta sau salva cereri; vizitatorii continuă să vadă landingul. Actualizează și tema pentru butonul de test din zona de disponibilitate; fără tema actualizată poți folosi linkul din administrare.
+
+Trimiterea reală este oprită implicit. Salvarea cererii este locală. Pentru un test real, administratorul activează separat trimiterea și confirmă fiecare cerere; pot rezulta rezervări reale în PMS chiar cu landingul activ. Nu există plăți, avans calculat, emailuri sau retry automat. O cameră per cerere, prețuri exacte PMS și verificare proaspătă înainte de trimitere.
+
+Istoricul persistă în tabele proprii; panoul include perioadele căutate frecvent. n8n poate citi incremental un API privat folosind un utilizator separat cu rolul **Aquarius rapoarte — numai citire** și parolă de aplicație WordPress prin HTTPS. Nu sunt exportate contacte, tokenuri sau vârstele copiilor. Toate evenimentele sunt marcate `is_test=true`; nu le confunda cu trafic comercial. Workflow-ul n8n și autentificarea pe hosting nu sunt configurate automat.
+
+Detalii: [Rezervări de test, stări și API pentru rapoarte](docs/BOOKING_TEST.md). `AQ_TEST_BOOKING=1` extinde fixture-ul WordPress cu teste de căutare, salvare, control trimitere, idempotency, timeout/reconciliere, roluri, REST și păstrarea datelor; necesită și `AQ_TEST_CHANNEL=1`.

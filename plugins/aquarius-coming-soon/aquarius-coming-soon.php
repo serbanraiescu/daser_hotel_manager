@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Aquarius — Website în pregătire
  * Description: Landing Aquarius pentru vizitatori. Administratorii autentificați pot vedea și edita site-ul în lucru.
- * Version: 1.7.0
+ * Version: 1.8.0
  * Update URI: false
  * Requires at least: 6.4
  * Requires PHP: 8.0
@@ -55,9 +55,15 @@ function aqcs_landing(): void
 }
 add_action('template_redirect', 'aqcs_landing', 0);
 
-function aqcs_rest($result)
+function aqcs_rest($result, $server = null, $request = null)
 {
     if (aqcs_bypass() || is_wp_error($result)) {
+        return $result;
+    }
+    // Machine reporting does not bypass the landing or expose other REST routes.
+    if ($request instanceof WP_REST_Request && in_array($request->get_method(), ['GET', 'HEAD'], true)
+        && preg_match('~^/aquarius/v1/booking-history/?$~D', $request->get_route())
+        && function_exists('aq_booking_reports_allowed') && aq_booking_reports_allowed()) {
         return $result;
     }
     nocache_headers();
@@ -65,7 +71,7 @@ function aqcs_rest($result)
     return new WP_Error('aqcs_coming_soon', 'Noul website este în pregătire.', ['status' => 503]);
 }
 // Runs after REST cookie/nonce authentication, preserving the block editor for admins.
-add_filter('rest_pre_dispatch', 'aqcs_rest');
+add_filter('rest_pre_dispatch', 'aqcs_rest', 10, 3);
 add_filter('wp_sitemaps_enabled', '__return_false');
 add_filter('robots_txt', static function ($output, $public) {
     return "User-agent: *\nDisallow: /\n";
