@@ -22,26 +22,70 @@ function aq_booking_fetch(array $stay) {
     if (is_wp_error($raw)) return $raw;
     $offers = aq_channel_offers($raw); if (is_wp_error($offers)) return $offers;
     $inventory = aq_channel_inventory(); if (is_wp_error($inventory)) return $inventory;
-    $mappings = aq_channel_effective_mappings(); $eligible = [];
-    $keys = aq_channel_keys(); if (is_wp_error($keys)) return $keys;
+    $mappings = aq_channel_effective_mappings();
+    $keys = aq_channel_keys();
+    if (is_wp_error($keys)) return $keys;
+
+    $configured = [];
     foreach ($mappings as $stable => $mapping) {
         if (empty($mapping['effective_confirmed']) || !isset($inventory['types'][$stable])) continue;
-        $type = $inventory['types'][$stable]; $post = get_post($type['id']);
+        $post = get_post($inventory['types'][$stable]['id']);
         if (!$post || !in_array($post->post_status, ['publish', 'draft', 'private'], true)) continue;
-        foreach ($offers as $offer) {
-            if ($offer['id'] !== $mapping['representative_id'] || $offer['rate_id'] !== $mapping['rate_id'] || $offer['count'] < 1) continue;
-            $limits = $offer['limits']; $total = $stay['adults'] + count($stay['ages']);
-            if ($stay['adults'] < $limits['ocupare_min'] || $stay['adults'] > $limits['ocupare_max'] || $total > $limits['ocupare_max_total']) continue;
-            $localValid = true;
-            foreach (['capacity' => $total, 'max_adults' => $stay['adults'], 'max_children' => count($stay['ages'])] as $field => $people) {
-                $value = get_post_meta($type['id'], '_aq_' . $field, true);
-                if ($value !== '') { $ceiling = aq_pricing_integer($value, 100); if (is_wp_error($ceiling) || $ceiling === null || $people > $ceiling) $localValid = false; }
-            }
-            if (!$localValid) continue;
-            $eligible[$stable . ':' . $offer['rate_id']] = ['category' => $stable, 'name' => $post->post_title, 'is_draft' => $post->post_status !== 'publish', 'pms_id' => $offer['id'], 'rate_id' => $offer['rate_id'], 'rate_name' => aq_channel_provider_detail($offer['rate_name'], $keys) ?: 'Plan tarifar', 'price_cents' => $offer['price_cents'], 'count' => $offer['count']];
-        }
+        $pair = $mapping['representative_id'] . ':' . $mapping['rate_id'];
+        $configured[$pair] = ['category' => $stable, 'post' => $post];
     }
-    return ['currency' => $calendar['currency'], 'offers' => $eligible, 'observed_count' => count($offers)];
+
+    $eligible = [];
+    $excluded = [];
+    $children = count($stay['ages']);
+    $total = $stay['adults'] + $children;
+    foreach ($offers as $offer) {
+        $pair = $offer['id'] . ':' . $offer['rate_id'];
+        $match = $configured[$pair] ?? null;
+        $limits = $offer['limits'];
+        $reason = '';
+        if ($offer['count'] < 1) $reason = 'stock';
+        elseif (!$match) $reason = 'mapping';
+        elseif ($stay['adults'] < $limits['ocupare_min']) $reason = 'pms_min_adults';
+        elseif ($stay['adults'] > $limits['ocupare_max']) $reason = 'pms_max_adults';
+        elseif ($total > $limits['ocupare_max_total']) $reason = 'pms_max_total';
+        else {
+            foreach (['capacity' => $total, 'max_adults' => $stay['adults'], 'max_children' => $children] as $field => $people) {
+                $value = get_post_meta($match['post']->ID, '_aq_' . $field, true);
+                if ($value === '') continue;
+                $ceiling = aq_pricing_integer($value, 100);
+                if (is_wp_error($ceiling) || $ceiling === null || $people > $ceiling) {
+                    $reason = 'local_' . $field;
+                    break;
+                }
+            }
+        }
+        $rateName = aq_channel_provider_detail($offer['rate_name'], $keys) ?: 'Plan tarifar';
+        if ($reason !== '') {
+            $excluded[] = [
+                'name' => aq_channel_provider_detail($offer['name'], $keys) ?: 'Ofertă 5starDesk',
+                'rate_name' => $rateName,
+                'pms_id' => $offer['id'],
+                'rate_id' => $offer['rate_id'],
+                'reason' => $reason,
+                'limit' => match ($reason) {
+                    'pms_min_adults' => $limits['ocupare_min'],
+                    'pms_max_adults' => $limits['ocupare_max'],
+                    'pms_max_total' => $limits['ocupare_max_total'],
+                    default => null,
+                },
+            ];
+            continue;
+        }
+        $post = $match['post'];
+        $eligible[$match['category'] . ':' . $offer['rate_id']] = [
+            'category' => $match['category'], 'name' => $post->post_title,
+            'is_draft' => $post->post_status !== 'publish', 'pms_id' => $offer['id'],
+            'rate_id' => $offer['rate_id'], 'rate_name' => $rateName,
+            'price_cents' => $offer['price_cents'], 'count' => $offer['count'],
+        ];
+    }
+    return ['currency' => $calendar['currency'], 'offers' => $eligible, 'observed_count' => count($offers), 'excluded' => $excluded];
 }
 function aq_booking_search(array $input) {
     if (!current_user_can('manage_options')) return aq_booking_error('access');
@@ -62,7 +106,7 @@ function aq_booking_search(array $input) {
         $event = aq_booking_event('search', 'failed', $stay, '', '', ['public_code' => 'expired', 'offer_count' => 0]);
         return is_wp_error($event) ? $event : aq_booking_error('expired');
     }
-    $quote = ['stay' => $stay, 'revision' => $revision, 'expires_at' => time() + 900, 'currency' => $result['currency'], 'offers' => $result['offers'], 'observed_count' => $result['observed_count'], 'offer_count' => count($result['offers'])];
+    $quote = ['stay' => $stay, 'revision' => $revision, 'expires_at' => time() + 900, 'currency' => $result['currency'], 'offers' => $result['offers'], 'observed_count' => $result['observed_count'], 'excluded' => $result['excluded'], 'offer_count' => count($result['offers'])];
     $ref = aq_booking_event('search', $result['offers'] ? 'available' : 'no_offers', $stay, '', '', $quote);
     return is_wp_error($ref) ? $ref : ['reference' => $ref] + $quote;
 }

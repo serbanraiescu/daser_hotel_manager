@@ -1,3 +1,9 @@
+# Aquarius 1.8.1 — Rezultatul căutării în testul de rezervare
+
+- Căutarea afișează câte oferte a trimis 5starDesk și câte se pot selecta. Pentru ofertele excluse, administratorul vede motivul, categoria și planul returnate.
+- Previzualizarea recuperează referința căutării din notificarea temporară dacă redirecționarea nu o păstrează în adresă.
+- Verificările de asociere, stoc și ocupare se aplică și la trimiterea cererii. Detaliile despre ofertele excluse rămân în fluxul autentificat.
+
 # Aquarius 1.8.0 — Rezervare de test autentificată și istoric pentru rapoarte
 
 - Flux pe site numai pentru administratori, cu landingul păstrat pentru vizitatori: perioadă/persoane, oferte eligibile cu prețuri PMS proaspete, cerere locală și trimitere separată.
