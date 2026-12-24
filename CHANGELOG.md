@@ -1,3 +1,10 @@
+# Aquarius 1.9.0 — Rezervare în tema WordPress
+
+- Pagina /rezervare/ folosește antetul și subsolul temei active și afișează căutarea, ofertele, formularul de contact și confirmarea PMS. Butoanele din antet, homepage și camere duc la aceeași pagină.
+- Înainte de trimitere, pasul de confirmare arată categoria, planul, perioada, componența și totalul. 5starDesk reconfirmă stocul și prețul la trimiterea autorizată.
+- Accesul în această etapă este pentru administratori autentificați. Adresa anterioară redirecționează către pagina de rezervare și păstrează o referință validă. Filtrul de mentenanță își aplică în continuare regulile pentru vizitatori.
+- Verificările locale folosesc simularea 5starDesk pentru trimitere și confirmare. Testul real necesită o asociere confirmată, o ofertă eligibilă și confirmarea administratorului.
+
 # Aquarius 1.8.1 — Rezultatul căutării în testul de rezervare
 
 - Căutarea afișează câte oferte a trimis 5starDesk și câte se pot selecta. Pentru ofertele excluse, administratorul vede motivul, categoria și planul returnate.

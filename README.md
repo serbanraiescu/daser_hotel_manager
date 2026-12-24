@@ -103,7 +103,7 @@ Mesajele pentru clienți sunt disponibile prin `aq_channel_public_notice`, cu pr
 
 ## Rezervări de test și istoric — 1.8.0
 
-În **Aquarius Hotel → Rezervări și istoric**, deschide fluxul pe site. Numai administratorii autentificați pot căuta sau salva cereri; vizitatorii continuă să vadă landingul. Actualizează și tema pentru butonul de test din zona de disponibilitate; fără tema actualizată poți folosi linkul din administrare.
+Deschide **Rezervă acum** în tema WordPress sau folosește **Aquarius Hotel → Rezervări și istoric → Deschide pagina de rezervare**. Din 1.9.0, fluxul se află la `/rezervare/`. Numai administratorii autentificați pot căuta sau salva cereri; vizitatorii continuă să vadă landingul. Actualizează și tema pentru butonul de test din zona de disponibilitate; fără tema actualizată poți folosi linkul din administrare.
 
 Trimiterea reală este oprită implicit. Salvarea cererii este locală. Pentru un test real, administratorul activează separat trimiterea și confirmă fiecare cerere; pot rezulta rezervări reale în PMS chiar cu landingul activ. Nu există plăți, avans calculat, emailuri sau retry automat. O cameră per cerere, prețuri exacte PMS și verificare proaspătă înainte de trimitere.
 

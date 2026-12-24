@@ -92,7 +92,7 @@ const assert = require('node:assert/strict');
                         await page.locator('[name="email"]').fill('guest@example.invalid');
                         await page.locator('[name="phone"]').fill('0000000000');
                         assert.equal(await localForm.evaluate(form => form.checkValidity()), true);
-                        assert((await page.locator('body').innerText()).includes('pms_confirmed'));
+                        assert((await page.locator('body').innerText()).includes('Confirmată în 5starDesk'));
                         assert.equal(await page.locator('[name="confirm_real"]').count(), 0);
                     } else {
                         assert((await page.locator('body').innerText()).includes('DEZACTIVATĂ'));

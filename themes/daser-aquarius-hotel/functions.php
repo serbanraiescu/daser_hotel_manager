@@ -6,6 +6,9 @@ remove_action('wp_head','wp_generator');remove_action('wp_head','print_emoji_det
 function aq_theme_html(string $html):string {
     foreach(['_astro','images','icons'] as $dir)$html=str_replace('/'.$dir.'/',get_theme_file_uri('assets/'.$dir.'/'),$html);
     $html=preg_replace_callback('/\b(href|action)="\/(?!\/)([^"]*)"/',fn($m)=>$m[1].'="'.esc_url(home_url('/'.$m[2])).'"',$html);
+    if (current_user_can('manage_options') && function_exists('aq_booking_url')) {
+        $html = str_replace('href="' . esc_url(home_url('/#rezervare-engine')) . '"', 'href="' . esc_url(aq_booking_url()) . '"', $html);
+    }
     // Booking is intentionally not wired to the old Laravel client or localhost.
     $html=preg_replace('/<div class="aq-booking"[^>]*>[\s\S]*?<\/form>\s*<\/div>/', aq_theme_booking_entry(), $html);
     $html=aq_theme_replace_booking($html);
@@ -36,7 +39,7 @@ function aq_theme_room():void {
     foreach(['equipment'=>'Dotări cameră','service'=>'Servicii incluse'] as $kind=>$label){$list=$kind==='equipment'?$items:[];foreach(get_posts(['post_type'=>$kind==='equipment'?'aq_equipment':'aq_service','post_status'=>'publish','numberposts'=>-1]) as $s){if(!get_post_meta($s->ID,'_aq_enabled',true)||($kind==='service'&&!get_post_meta($s->ID,'_aq_included',true)))continue;$ids=array_map('intval',explode(',',get_post_meta($s->ID,'_aq_type_ids',true)));if(get_post_meta($s->ID,'_aq_all_rooms',true)||in_array($type?->ID,$ids,true))$list[]=$s->post_title;}$list=array_filter(array_unique($list));if($list){echo '<h2>'.esc_html($label).'</h2><ul class="amenity-chips">';foreach($list as $item)echo '<li>'.esc_html($item).'</li>';echo '</ul>';}}
     }
     if(!$physical){$rooms=get_posts(['post_type'=>'aq_physical_room','post_status'=>'publish','meta_key'=>'_aq_type_id','meta_value'=>$p->ID,'numberposts'=>-1]);if($rooms){echo '<h2>Camere din această categorie</h2><ul>';foreach($rooms as $r)echo '<li><a href="'.esc_url(get_permalink($r)).'">'.esc_html($r->post_title).'</a></li>';echo '</ul>';}}
-    echo '<p><a class="button" href="'.esc_url(home_url('/contact/')).'">Contact pentru rezervări</a></p></div></main>';
+    echo '<p>' . aq_theme_booking_link('Rezervă') . '</p></div></main>';
 }
 function aq_theme_contact():void {
     $s=get_option('aq_general',[]);echo '<section class="section"><div class="container"><h2>Contact și operator</h2>';
@@ -45,9 +48,13 @@ function aq_theme_contact():void {
 }
 add_action('wp_head',function(){if(is_singular()){$description=get_post_meta(get_queried_object_id(),'_aq_seo_description',true);if($description)echo '<meta name="description" content="'.esc_attr($description).'">';}});
 
+function aq_theme_booking_link(string $label): string {
+    $available = current_user_can('manage_options') && function_exists('aq_booking_url');
+    $url = $available ? aq_booking_url() : home_url('/contact/');
+    return '<a class="button" href="' . esc_url($url) . '">' . esc_html($available ? $label : 'Contact pentru rezervări') . '</a>';
+}
 function aq_theme_booking_entry(): string {
-    if (current_user_can('manage_options') && function_exists('aq_booking_preview_url')) return '<div class="aq-wp-notice" id="rezervare-engine"><a class="button" href="' . esc_url(aq_booking_preview_url()) . '">Testează disponibilitatea și rezervarea</a><p>Previzualizare administrator. Landingul rămâne activ pentru vizitatori.</p></div>';
-    return '<div class="aq-wp-notice" id="rezervare-engine"><a class="button" href="' . esc_url(home_url('/contact/')) . '">Contact pentru rezervări</a><p>Rezervarea online este în curs de migrare.</p></div>';
+    return '<div class="aq-wp-notice" id="rezervare-engine">' . aq_theme_booking_link('Verifică disponibilitatea') . '</div>';
 }
 function aq_theme_replace_booking(string $html):string {
     if(!preg_match('/<div\b[^>]*data-booking-bar[^>]*>/', $html,$found,PREG_OFFSET_CAPTURE))return $html;
