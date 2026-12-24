@@ -129,15 +129,15 @@ function aq_channel_error_summary(string $code): string {
         default => 'Verificarea nu a putut fi finalizată. Verifică configurația și repetă citirea.'
     };
 }
-function aq_channel_calendar(array $data, array $stay) {
-    if (!is_array($data['disp'] ?? null) || !is_array($data['pret_minim'] ?? null) || count($data['disp']) > 100) return new WP_Error('aq_channel_calendar_shape', 'Structura calendarului nu corespunde contractului cunoscut.');
+function aq_channel_calendar(array $data, array $stay, bool $includePrices = true) {
+    if (!is_array($data['disp'] ?? null) || ($includePrices && !is_array($data['pret_minim'] ?? null)) || count($data['disp']) > 100) return new WP_Error('aq_channel_calendar_shape', 'Structura calendarului nu corespunde contractului cunoscut.');
     if (!is_string($data['moneda'] ?? null) || !preg_match('/^[A-Z]{3}$/D', $data['moneda'])) return new WP_Error('aq_channel_calendar_currency', 'Cod de monedă invalid.');
     $days = []; $names = [];
     foreach ($data['disp'] as $name => $dates) {
         if ((!is_string($name) && !is_int($name)) || strlen((string) $name) > 512 || !is_array($dates)) return new WP_Error('aq_channel_calendar', 'Calendar invalid.');
         $name = (string) $name;
         $names[] = sanitize_text_field($name); $prices = []; $seen = [];
-        $sourcePrices = $data['pret_minim'][$name] ?? [];
+        $sourcePrices = $includePrices ? ($data['pret_minim'][$name] ?? []) : [];
         if (!is_array($sourcePrices)) return new WP_Error('aq_channel_calendar_shape', 'Tabel de prețuri invalid.');
         foreach ($sourcePrices as $sourceDate => $raw) {
             $date = aq_channel_calendar_date($sourceDate); if (is_wp_error($date)) return $date;
@@ -156,17 +156,18 @@ function aq_channel_calendar(array $data, array $stay) {
     }
     return ['currency' => $data['moneda'], 'names' => array_values(array_unique($names)), 'days' => $days];
 }
-function aq_channel_offers(array $data) {
+function aq_channel_offers(array $data, bool $includePrices = true) {
     if (!is_array($data['camere'] ?? null) || count($data['camere']) > 500) return new WP_Error('aq_channel_offers', 'Structura ofertelor nu corespunde contractului cunoscut.');
     $rows = []; $seen = [];
     foreach ($data['camere'] as $row) {
         if (!is_array($row)) return new WP_Error('aq_channel_offers', 'Ofertă invalidă.');
         $id = aq_channel_id($row['id_camera'] ?? null, false); $rate = aq_channel_id($row['id_rateplan'] ?? null, false);
-        $price = aq_pricing_cents($row['pret_camera'] ?? null); $count = aq_channel_count($row['numar_camere'] ?? null);
-        if (is_wp_error($id) || is_wp_error($rate) || is_wp_error($price) || $price === null || is_wp_error($count) || !is_string($row['nume_camera'] ?? null) || !is_string($row['nume_rateplan'] ?? null) || strlen($row['nume_camera']) > 512 || strlen($row['nume_rateplan']) > 512) return new WP_Error('aq_channel_offers', 'Ofertă invalidă.');
+        $price = $includePrices ? aq_pricing_cents($row['pret_camera'] ?? null) : null; $count = aq_channel_count($row['numar_camere'] ?? null);
+        if (is_wp_error($id) || is_wp_error($rate) || is_wp_error($price) || ($includePrices && $price === null) || is_wp_error($count) || !is_string($row['nume_camera'] ?? null) || !is_string($row['nume_rateplan'] ?? null) || strlen($row['nume_camera']) > 512 || strlen($row['nume_rateplan']) > 512) return new WP_Error('aq_channel_offers', 'Ofertă invalidă.');
         $key = $id . ':' . $rate; if (isset($seen[$key])) return new WP_Error('aq_channel_offers', 'Răspuns ambiguu: aceeași ofertă apare de mai multe ori.'); $seen[$key] = true;
         $limits = [];
-        foreach (['ocupare_min', 'ocupare_max', 'ocupare_max_total', 'ocupare_standard'] as $field) { $value = aq_channel_count($row[$field] ?? null, 100); if (is_wp_error($value) || ($field !== 'ocupare_min' && $value < 1)) return new WP_Error('aq_channel_offers', 'Limite de ocupare invalide în răspuns.'); $limits[$field] = $value; }
+        $fields = $includePrices ? ['ocupare_min', 'ocupare_max', 'ocupare_max_total', 'ocupare_standard'] : ['ocupare_max', 'ocupare_max_total'];
+        foreach ($fields as $field) { $value = aq_channel_count($row[$field] ?? null, 100); if (is_wp_error($value) || ($field !== 'ocupare_min' && $value < 1)) return new WP_Error('aq_channel_offers', 'Limite de ocupare invalide în răspuns.'); $limits[$field] = $value; }
         $rows[] = ['id' => $id, 'rate_id' => $rate, 'name' => sanitize_text_field($row['nume_camera']), 'rate_name' => sanitize_text_field($row['nume_rateplan']), 'price_cents' => $price, 'count' => $count, 'grouped' => $count > 1, 'limits' => $limits];
     }
     return $rows;
@@ -212,13 +213,13 @@ function aq_channel_effective_mappings(): array {
     } unset($mapping);
     return $result;
 }
-function aq_channel_diagnose(array $input, bool $offers = true) {
+function aq_channel_diagnose(array $input, bool $offers = true, bool $includePrices = true) {
     if (!current_user_can('manage_options')) return new WP_Error('aq_channel_access', 'Acces interzis.');
     $stay = aq_channel_stay($input); if (is_wp_error($stay)) return $stay;
     $report = ['at' => gmdate('c'), 'revision' => aq_channel_revision(), 'connection_revision' => aq_channel_connection_revision(), 'stay' => $stay, 'read_only' => true, 'calendar' => null, 'offers' => [], 'calendar_status' => 'pending', 'offers_status' => $offers ? 'pending' : 'not_requested'];
     $calendar = aq_channel_request('get_calendar', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout']]);
     if (!is_wp_error($calendar)) {
-        $calendar = aq_channel_calendar($calendar, $stay);
+        $calendar = aq_channel_calendar($calendar, $stay, $includePrices);
         if (is_wp_error($calendar)) aq_channel_log('get_calendar', $calendar->get_error_code(), 0, 'validation');
     }
     if (is_wp_error($calendar)) { $report['calendar_status'] = $calendar->get_error_code(); $report['calendar_error'] = aq_channel_error_summary($calendar->get_error_code()); $detail = $calendar->get_error_data(); if (is_array($detail) && !empty($detail['provider_detail'])) $report['calendar_detail'] = $detail['provider_detail']; }

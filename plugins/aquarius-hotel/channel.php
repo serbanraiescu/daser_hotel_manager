@@ -27,21 +27,73 @@ function aq_channel_revision(): string { return hash('sha256', aq_channel_connec
 // Observations are configuration choices only, never cached availability for booking.
 function aq_channel_discovery(): array {
     $report = get_option('aq_channel_report', []);
-    $empty = ['offers' => [], 'names' => [], 'revision' => '', 'at' => '', 'stay' => []];
-    if (!is_array($report) || ($report['offers_status'] ?? '') !== 'success' || ($report['calendar_status'] ?? '') !== 'success') return $empty;
+    $empty = ['names' => [], 'revision' => ''];
+    if (!is_array($report) || ($report['calendar_status'] ?? '') !== 'success') return $empty;
     $connection = $report['connection_revision'] ?? null;
     if (is_string($connection) ? !hash_equals(aq_channel_connection_revision(), $connection) : !hash_equals(aq_channel_revision(), (string) ($report['revision'] ?? ''))) return $empty;
-    $offers = []; $ambiguous = [];
-    foreach (is_array($report['offers'] ?? null) ? $report['offers'] : [] as $offer) {
-        if (!is_array($offer) || is_wp_error(aq_channel_id($offer['id'] ?? null, false)) || is_wp_error(aq_channel_id($offer['rate_id'] ?? null, false)) || !is_string($offer['name'] ?? null) || !is_string($offer['rate_name'] ?? null)) continue;
-        $key = $offer['id'] . ':' . $offer['rate_id'];
-        $choice = array_intersect_key($offer, array_flip(['id', 'rate_id', 'name', 'rate_name']));
-        if (isset($offers[$key]) && $offers[$key] !== $choice) $ambiguous[$key] = true;
-        $offers[$key] = $choice;
+    $calendarNames = $report['calendar']['names'] ?? [];
+    $names = is_array($calendarNames) ? array_values(array_unique(array_filter($calendarNames, static fn($name) => is_string($name) && $name !== ''))) : [];
+    return ['names' => $names, 'revision' => hash('sha256', wp_json_encode([$report['at'] ?? '', $connection, $names]))];
+}
+function aq_channel_normalize_category_name(string $name): string {
+    $name = html_entity_decode($name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $name = preg_replace('/\s+/u', ' ', $name) ?? $name;
+    return mb_strtolower(remove_accents(trim($name)), 'UTF-8');
+}
+function aq_channel_saved_calendar_name(array $row): string {
+    $name = $row['booking_calendar_name'] ?? $row['calendar_name'] ?? '';
+    return is_string($name) ? $name : '';
+}
+function aq_channel_saved_category_connection_matches(array $row, string $revision): bool {
+    $savedRevision = array_key_exists('booking_calendar_name', $row)
+        ? ($row['booking_connection_revision'] ?? '')
+        : (($row['association_kind'] ?? '') === 'offer' ? ($row['connection_revision'] ?? '') : $revision);
+    return is_string($savedRevision) && hash_equals($revision, $savedRevision);
+}
+function aq_channel_booking_categories(?array $inventory = null): array {
+    if ($inventory === null) {
+        $inventory = aq_channel_inventory();
+        if (is_wp_error($inventory)) return [];
     }
-    foreach ($ambiguous as $key => $_) unset($offers[$key]);
-    $names = array_values(array_filter($report['calendar']['names'] ?? [], 'is_string'));
-    return ['offers' => $offers, 'names' => $names, 'revision' => hash('sha256', wp_json_encode([$report['at'] ?? '', $connection, $offers, $names])), 'at' => $report['at'] ?? '', 'stay' => $report['stay'] ?? []];
+
+    $mappings = (array) get_option('aq_channel_mappings', []);
+    $connection = aq_channel_connection_revision();
+    $categories = [];
+    $names = [];
+    foreach ($inventory['types'] as $stable => $type) {
+        $row = $mappings[$stable] ?? [];
+        if (!is_array($row) || !aq_channel_saved_category_connection_matches($row, $connection)) continue;
+        $name = aq_channel_saved_calendar_name($row);
+        $normalized = aq_channel_normalize_category_name($name);
+        if ($normalized === '') continue;
+        $categories[$stable] = ['calendar_name' => $name, 'offer_ids' => []];
+        $names[$normalized][] = $stable;
+    }
+    foreach ($names as $matches) {
+        if (count($matches) > 1) foreach ($matches as $stable) unset($categories[$stable]);
+    }
+
+    $owners = [];
+    $physical = [];
+    foreach ($inventory['units'] as $unit) {
+        $id = $unit['external_id'];
+        if (is_wp_error(aq_channel_id($id, false))) continue;
+        $physical[$id][] = $unit['type'];
+        $owners[$id][$unit['type']] = true;
+    }
+    foreach (aq_channel_effective_mappings() as $stable => $legacy) {
+        if (empty($legacy['effective_confirmed']) || !isset($categories[$stable])) continue;
+        if (aq_channel_normalize_category_name($legacy['calendar_name']) !== aq_channel_normalize_category_name($categories[$stable]['calendar_name'])) continue;
+        $id = $legacy['representative_id'];
+        if (is_wp_error(aq_channel_id($id, false))) continue;
+        $owners[$id][$stable] = true;
+    }
+    foreach ($owners as $id => $matches) {
+        if (count($matches) !== 1 || count($physical[$id] ?? []) > 1) continue;
+        $stable = array_key_first($matches);
+        if (isset($categories[$stable])) $categories[$stable]['offer_ids'][] = (string) $id;
+    }
+    return $categories;
 }
 function aq_channel_crypto_key(): string { return hash_hkdf('sha256', wp_salt('auth') . '|' . wp_salt('secure_auth'), 32, 'aquarius:5stardesk:v1:' . get_current_blog_id()); }
 function aq_channel_encrypt(array $keys) {
@@ -125,61 +177,71 @@ function aq_channel_save_connection(array $request) {
         return get_option('aq_channel_connection') === $settings ? true : new WP_Error('aq_storage', 'Storage');
     });
 }
+function aq_channel_category_input(array $request, array $types) {
+    $selections = $request['types'] ?? null;
+    if (!is_array($selections) || count($selections) !== count($types) || array_diff_key($selections, $types)) {
+        return new WP_Error('aq_channel_form', 'Lista de categorii este incompletă. Reîncarcă pagina înainte de salvare.');
+    }
+
+    $discovery = aq_channel_discovery();
+    $revision = $request['discovery_revision'] ?? '';
+    $currentList = is_string($revision) && $discovery['revision'] !== '' && hash_equals($discovery['revision'], $revision);
+    $connection = aq_channel_connection_revision();
+    $mapped = (array) get_option('aq_channel_mappings', []);
+    $names = [];
+    foreach ($types as $stable => $type) {
+        $selection = $selections[$stable];
+        $name = is_array($selection) ? $selection['calendar_name'] ?? null : null;
+        if (!is_string($name) || strlen($name) > 512 || sanitize_text_field($name) !== $name) {
+            return new WP_Error('aq_channel_name', 'Alege un nume valid din calendarul 5starDesk.');
+        }
+        $old = is_array($mapped[$stable] ?? null) ? $mapped[$stable] : [];
+        $previousName = aq_channel_saved_calendar_name($old);
+        $sameConnection = aq_channel_saved_category_connection_matches($old, $connection);
+        if ($name !== '') {
+            $normalized = aq_channel_normalize_category_name($name);
+            if ($normalized === '' || isset($names[$normalized])) {
+                return new WP_Error('aq_channel_duplicate', 'Alege o categorie 5starDesk diferită pentru fiecare categorie WordPress.');
+            }
+            $names[$normalized] = true;
+            if ($name !== $previousName || !$sameConnection) {
+                if (!$currentList || !in_array($name, $discovery['names'], true)) {
+                    return new WP_Error('aq_channel_name', 'Citește din nou categoriile 5starDesk și alege numele din lista actuală.');
+                }
+            }
+        }
+
+        if ($name === '' && $previousName === '') continue;
+        $mapped[$stable] = array_replace($old, [
+            'booking_calendar_name' => $name,
+            'booking_connection_revision' => $connection,
+        ]);
+    }
+    return ['changes' => [], 'mappings' => $mapped];
+}
 function aq_channel_mapping_input(array $request) {
     if (!current_user_can('manage_options')) return new WP_Error('aq_channel_access', 'Acces interzis.');
     if (!is_string($request['revision'] ?? null) || !hash_equals(aq_channel_mapping_revision(), $request['revision'])) return new WP_Error('aq_channel_conflict', 'Asocierile au fost modificate între timp. Reîncarcă pagina.');
-    if (($request['mapping_present'] ?? '') !== '1' || ($request['confirm_mapping'] ?? '') !== '1') return new WP_Error('aq_channel_confirm', 'Verifică și confirmă explicit asocierile înainte de salvare.');
+    $scope = $request['mapping_scope'] ?? null;
+    if (!in_array($scope, ['categories', 'physical'], true)) return new WP_Error('aq_channel_form', 'Formular de asocieri invalid.');
+    if (($request['mapping_present'] ?? '') !== '1') return new WP_Error('aq_channel_form', 'Formular de asocieri incomplet.');
     $inventory = aq_channel_inventory(); if (is_wp_error($inventory)) return $inventory;
-    $units = $request['units'] ?? null; $types = $request['types'] ?? null;
-    if (!is_array($units) || !is_array($types) || count($units) !== count($inventory['units']) || array_diff(array_keys($units), array_keys($inventory['units'])) || count($types) !== count($inventory['types']) || array_diff(array_keys($types), array_keys($inventory['types']))) return new WP_Error('aq_channel_form', 'Inventarul formularului este incomplet sau necunoscut.');
-    $scope = $request['mapping_scope'] ?? 'legacy';
-    if (!is_string($scope) || !in_array($scope, ['legacy', 'categories', 'physical'], true)) return new WP_Error('aq_channel_form', 'Formular de asocieri invalid.');
-    $changes = []; $ids = []; $categoryIds = [];
-    $physicalFrequency = array_count_values(array_filter(array_column($inventory['units'], 'external_id'), static fn($id) => $id !== ''));
+    if ($scope === 'categories') return aq_channel_category_input($request, $inventory['types']);
+    if (($request['confirm_mapping'] ?? '') !== '1') return new WP_Error('aq_channel_confirm', 'Verifică și confirmă asocierile camerelor fizice înainte de salvare.');
+    $units = $request['units'] ?? null;
+    if (!is_array($units) || count($units) !== count($inventory['units']) || array_diff_key($units, $inventory['units'])) return new WP_Error('aq_channel_form', 'Lista camerelor fizice este incompletă sau necunoscută.');
+    $changes = []; $ids = [];
     foreach ($inventory['units'] as $id => $unit) {
-        if ($scope === 'categories') {
-            if ($unit['external_id'] !== '' && ($physicalFrequency[$unit['external_id']] ?? 0) === 1) $categoryIds[$unit['type']][] = $unit['external_id'];
-            continue; // Category selection must never apply physical proposals or parent changes.
-        }
         $row = $units[$id];
         if (!is_array($row) || !array_key_exists('external_id', $row) || !is_string($row['type'] ?? null) || ($row['type'] !== '' && !isset($inventory['types'][$row['type']]))) return new WP_Error('aq_channel_type', 'Alege o categorie Aquarius validă și păstrează câmpul de ID pentru fiecare cameră.');
         if ($unit['status'] === 'publish' && $row['type'] === '') return new WP_Error('aq_channel_type', 'O cameră publicată trebuie să rămână asociată unei categorii.');
         $external = aq_channel_id($row['external_id'] ?? null); if (is_wp_error($external)) return $external;
         if ($external !== '' && isset($ids[$external])) return new WP_Error('aq_channel_duplicate', 'Același ID fizic 5starDesk nu poate fi atribuit la două camere locale.');
-        if ($external !== '') { $ids[$external] = true; $categoryIds[$row['type']][] = $external; }
+        if ($external !== '') $ids[$external] = true;
         $parent = $row['type'] !== '' ? (string) $inventory['types'][$row['type']]['id'] : ($unit['type'] === '' ? $unit['parent_id'] : '');
         $changes[$id] = ['_aq_type_id' => $parent, '_aq_external_id' => $external];
     }
-    $mapped = (array) get_option('aq_channel_mappings', []); $representatives = []; $names = []; $discovery = aq_channel_discovery();
-    foreach ($inventory['types'] as $stable => $type) {
-        $row = $types[$stable]; if (!is_array($row)) return new WP_Error('aq_channel_form', 'Asociere de categorie invalidă.');
-        foreach (['representative_id', 'rate_id', 'calendar_name'] as $field) if (!array_key_exists($field, $row)) return new WP_Error('aq_channel_form', 'Asociere de categorie incompletă.');
-        $previous = is_array($mapped[$stable] ?? null) ? $mapped[$stable] : [];
-        $selection = $row['offer_selection'] ?? '';
-        if (!is_string($selection)) return new WP_Error('aq_channel_offer', 'Alege o ofertă validă din lista 5starDesk.');
-        $observed = [];
-        if ($selection !== '') {
-            if (!is_string($request['discovery_revision'] ?? null) || $discovery['revision'] === '' || !hash_equals($discovery['revision'], $request['discovery_revision']) || !isset($discovery['offers'][$selection])) return new WP_Error('aq_channel_offer', 'Lista ofertelor s-a schimbat sau conexiunea nu mai corespunde. Reîncarcă pagina și repetă citirea din 5starDesk.');
-            $observed = $discovery['offers'][$selection];
-            $row['representative_id'] = $observed['id']; $row['rate_id'] = $observed['rate_id'];
-        }
-        $representative = aq_channel_id($row['representative_id'] ?? null); $rate = aq_channel_id($row['rate_id'] ?? null);
-        if (is_wp_error($representative)) return $representative; if (is_wp_error($rate)) return $rate;
-        $name = $row['calendar_name'] ?? '';
-        if (!is_string($name) || strlen($name) > 512) return new WP_Error('aq_channel_name', 'Nume de calendar invalid.');
-        $name = sanitize_text_field($name); $confirmed = !empty($row['confirmed']);
-        $keepObserved = ($previous['association_kind'] ?? '') === 'offer' && ($previous['representative_id'] ?? '') === $representative && ($previous['rate_id'] ?? '') === $rate;
-        $kind = $observed || $keepObserved ? 'offer' : 'physical';
-        $connectionRevision = $observed ? aq_channel_connection_revision() : ($keepObserved ? ($previous['connection_revision'] ?? '') : '');
-        if ($observed && !in_array($name, $discovery['names'], true)) return new WP_Error('aq_channel_name', 'Alege numele exact din calendarul citit, fără a-l deduce din numărul camerei.');
-        if (!$observed && $keepObserved && $name !== ($previous['calendar_name'] ?? '') && (!is_string($request['discovery_revision'] ?? null) || $discovery['revision'] === '' || !hash_equals($discovery['revision'], $request['discovery_revision']) || !in_array($name, $discovery['names'], true))) return new WP_Error('aq_channel_name', 'Pentru schimbarea numelui de calendar, folosește o listă citită pentru conexiunea curentă.');
-        if ($confirmed && ($representative === '' || $rate === '' || $name === '' || ($kind === 'physical' && !in_array($representative, $categoryIds[$stable] ?? [], true)) || ($kind === 'offer' && !hash_equals(aq_channel_connection_revision(), $connectionRevision)))) return new WP_Error('aq_channel_mapping', 'Pentru confirmare, selectează oferta și numele din calendar. O asociere manuală veche necesită un reprezentant fizic din categoria respectivă; după schimbarea conexiunii repetă citirea ofertelor.');
-        if ($confirmed && (isset($representatives[$representative]) || isset($names[$name]))) return new WP_Error('aq_channel_duplicate', 'Categoriile confirmate trebuie să aibă reprezentanți și nume de calendar distincte.');
-        if ($confirmed) { $representatives[$representative] = true; $names[$name] = true; }
-        $mapped[$stable] = array_replace(is_array($mapped[$stable] ?? null) ? $mapped[$stable] : [], ['representative_id' => $representative, 'rate_id' => $rate, 'calendar_name' => $name, 'confirmed' => $confirmed, 'association_kind' => $kind, 'connection_revision' => $connectionRevision, 'offer_name' => $observed['name'] ?? ($keepObserved ? ($previous['offer_name'] ?? '') : ''), 'rate_name' => $observed['rate_name'] ?? ($keepObserved ? ($previous['rate_name'] ?? '') : '')]);
-        $changes[$type['id']] = ['_aq_external_id' => $representative];
-    }
-    return ['changes' => $changes, 'mappings' => $mapped];
+    return ['changes' => $changes, 'mappings' => (array) get_option('aq_channel_mappings', [])];
 }
 function aq_channel_save_mapping(array $request) {
     $data = aq_channel_mapping_input($request); if (is_wp_error($data)) return $data;
@@ -187,7 +249,14 @@ function aq_channel_save_mapping(array $request) {
         $data = aq_channel_mapping_input($request); if (is_wp_error($data)) return $data;
         if (get_option('aq_channel_mapping_original', null) === null) {
             $before = ['mappings' => get_option('aq_channel_mappings', []), 'meta' => []];
-            foreach ($data['changes'] as $id => $fields) foreach ($fields as $key => $value) $before['meta'][$id][$key] = ['exists' => metadata_exists('post', $id, $key), 'value' => get_post_meta($id, $key, true)];
+            $inventory = aq_channel_inventory();
+            if (is_wp_error($inventory)) return $inventory;
+            $fieldsByPost = [];
+            foreach ($inventory['types'] as $type) $fieldsByPost[$type['id']] = ['_aq_external_id'];
+            foreach ($inventory['units'] as $unit) $fieldsByPost[$unit['id']] = ['_aq_type_id', '_aq_external_id'];
+            foreach ($fieldsByPost as $id => $fields) {
+                foreach ($fields as $key) $before['meta'][$id][$key] = ['exists' => metadata_exists('post', $id, $key), 'value' => get_post_meta($id, $key, true)];
+            }
             update_option('aq_channel_mapping_original', $before, false); if (get_option('aq_channel_mapping_original') !== $before) return new WP_Error('aq_storage', 'Storage');
         }
         foreach ($data['changes'] as $id => $fields) foreach ($fields as $key => $value) {

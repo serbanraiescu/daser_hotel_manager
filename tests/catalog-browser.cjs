@@ -82,9 +82,9 @@ const assert = require('node:assert/strict');
                         const searchForm = page.locator('form').first();
                         assert.equal(await searchForm.locator('[name="action"]').inputValue(), 'aq_booking_search');
                         assert.equal(await page.locator('[name="ages"]').inputValue(), '12,13');
-                        assert((await page.locator('[name="offer_key"]').innerText()).includes('1234.56 RON'));
-                        assert((await page.locator('.aq-booking-offers').innerText()).includes('1234.56 RON'));
-                        await page.locator('[name="offer_key"]').selectOption('aq-room-01:20001');
+                        assert((await page.locator('[name="offer_key"]').innerText()).includes('734.99 RON'));
+                        assert((await page.locator('.aq-booking-offers').innerText()).includes('734.99 RON'));
+                        await page.locator('[name="offer_key"]').selectOption('aq-room-01');
                         assert.equal(await page.locator('[name="email"]').inputValue(), '');
                         const localForm = page.locator('form').nth(1);
                         assert.equal(await localForm.evaluate(form => form.checkValidity()), false);
@@ -110,41 +110,37 @@ const assert = require('node:assert/strict');
                     assert.equal(await page.locator('input[name="t1"]').inputValue(), '');
                     const owners = await page.evaluate(() => {
                         const names = id => [...document.getElementById(id).elements].map(input => input.name);
-                        return { connection: names('aq-channel-connection-form'), mapping: names('aq-channel-mapping-form'), read: names('aq-channel-read-form') };
+                        return {
+                            connection: names('aq-channel-connection-form'),
+                            categories: names('aq-channel-categories-form'),
+                            mapping: names('aq-channel-mapping-form'),
+                            read: names('aq-channel-read-form'),
+                        };
                     });
-                    assert(owners.connection.includes('t') && !owners.mapping.includes('t') && !owners.read.includes('t'));
+                    assert(owners.connection.includes('t') && !owners.categories.includes('t') && !owners.mapping.includes('t') && !owners.read.includes('t'));
                     assert(owners.mapping.some(name => name.startsWith('units[')) && !owners.read.some(name => name.startsWith('units[')));
+                    assert(!owners.mapping.some(name => name.startsWith('types[')) && !owners.categories.some(name => name.startsWith('units[')));
                     await page.locator('[data-channel-tab="categories"]').click();
-                    assert.equal(await page.locator('[name="mapping_scope"]').inputValue(), 'categories');
-                    const choice = page.locator('[data-channel-offer]').nth(1);
-                    if (file === 'channel') {
-                        assert.equal(await choice.locator('option[value="12379:20001"]').count(), 1);
-                        const category = choice.locator('xpath=..').locator('xpath=..');
-                        const id = category.locator('[name$="[representative_id]"]');
-                        const rate = category.locator('[name$="[rate_id]"]');
-                        const initial = await id.inputValue();
-                        await category.locator('[name$="[confirmed]"]').check();
-                        await page.locator('[name="confirm_mapping"]').check();
-                        await choice.selectOption('12379:20001');
-                        assert.equal(await id.inputValue(), '12379');
-                        assert.equal(await rate.inputValue(), '20001');
-                        assert(await id.evaluate(el => el.readOnly));
-                        assert.equal(await category.locator('[name$="[confirmed]"]').isChecked(), false);
-                        assert.equal(await page.locator('[name="confirm_mapping"]').isChecked(), false);
-                        const payload = await page.evaluate(() => Object.fromEntries(new FormData(document.getElementById('aq-channel-mapping-form'))));
-                        assert.equal(payload['types[aq-room-02][offer_selection]'], '12379:20001');
-                        assert(payload.discovery_revision && !payload.t && !payload.t1);
+                    const categoryPanel = page.locator('#aq-channel-panel-categories');
+                    assert.equal(await categoryPanel.locator('input[type="checkbox"]').count(), 0);
+                    assert.equal(await categoryPanel.locator('[name$="[rate_id]"], [name$="[representative_id]"]').count(), 0);
+                    const choice = categoryPanel.locator('[data-channel-calendar-category]').nth(1);
+                    if (file === 'channel' || file === 'channel-rejected') {
+                        await choice.selectOption('TEST calendar deluxe');
+                        const payload = await page.evaluate(() => Object.fromEntries(new FormData(document.getElementById('aq-channel-categories-form'))));
+                        assert.equal(payload['types[aq-room-02][calendar_name]'], 'TEST calendar deluxe');
+                        assert(payload.discovery_revision && !payload.t && !payload.t1 && !payload.confirm_mapping);
+                        assert(await page.evaluate(() => document.getElementById('aq-channel-categories-form').reportValidity()));
                         await choice.selectOption('');
-                        assert.equal(await id.inputValue(), initial);
+                    } else {
+                        assert.equal(await choice.locator('option').count(), 1);
+                        assert((await categoryPanel.innerText()).includes('Citește calendarul'));
+                    }
+                    if (file === 'channel') {
                         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Category dropdown must not overflow the page');
                         const categoryAudit = await new AxeBuilder({ page }).analyze();
                         assert.equal(categoryAudit.violations.filter(v => ['serious', 'critical'].includes(v.impact)).length, 0);
                         await page.screenshot({ path: path.join(output, 'channel-categories-' + width + '.png'), fullPage: true });
-                        await page.locator('[data-channel-open="check"]').click();
-                        assert(await page.locator('#aq-channel-panel-check').isVisible());
-                    } else {
-                        assert.equal(await choice.locator('option').count(), 1);
-                        assert((await page.locator('#aq-channel-panel-categories').innerText()).includes('Nu există o listă'));
                     }
                     await page.locator('[data-channel-tab="physical"]').click();
                     assert.equal(await page.locator('[name="mapping_scope"]').inputValue(), 'physical');

@@ -12,6 +12,14 @@ foreach (['capacity' => '4', 'max_adults' => '2', 'max_children' => '2'] as $fie
 }
 $bookingZone = new DateTimeZone('Europe/Bucharest'); $bookingToday = new DateTimeImmutable('today', $bookingZone);
 $bookingStay = ['checkin' => $bookingToday->modify('+1 day')->format('Y-m-d'), 'checkout' => $bookingToday->modify('+2 days')->format('Y-m-d'), 'adults' => '2', 'ages' => '12,13'];
+$previousPricing = get_option('aq_pricing', []);
+$bookingPricing = [
+    'starts_on' => $bookingStay['checkin'],
+    'ends_on' => $bookingStay['checkin'],
+    'room_rates' => ['aq-room-01' => ['amount' => '650.25', 'currency' => 'RON']],
+    'children' => [['min' => 12, 'max' => 13, 'amount' => '42.37', 'unit' => 'night']],
+];
+update_option('aq_pricing', $bookingPricing, false);
 $bookingMode = 'success'; $bookingCalls = [];
 $bookingMock = static function ($pre, $args, $url) use (&$bookingMode, &$bookingCalls, $bookingStay) {
     if ($url !== 'https://www.5stardesk.com/apih.php') throw new RuntimeException('Unexpected booking URL');
@@ -25,17 +33,27 @@ $bookingMock = static function ($pre, $args, $url) use (&$bookingMode, &$booking
     if ($bookingMode === 'network') return new WP_Error('timeout', 'private fixture-read-token');
     if ($body['actiune'] === 'get_calendar') return ['response' => ['code' => 200], 'body' => wp_json_encode(['ok' => true, 'moneda' => $bookingMode === 'currency' ? 'EUR' : 'RON', 'disp' => ['TEST calendar deluxe' => [$bookingStay['checkin'] => 2]], 'pret_minim' => []])];
     if ($body['actiune'] !== 'get_avail') throw new RuntimeException('Unexpected PMS write');
-    $price = $bookingMode === 'changed' ? '9999.99' : '1234.56';
-    $stock = $bookingMode === 'empty' ? '0' : '2';
-    $minimum = $bookingMode === 'occupancy' ? '3' : '1';
-    return ['response' => ['code' => 200], 'body' => '{"camere":[{"id_camera":12379,"id_rateplan":20001,"nume_camera":"TEST deluxe","nume_rateplan":"TEST plan fixture-read-token","pret_camera":' . $price . ',"numar_camere":' . $stock . ',"ocupare_min":' . $minimum . ',"ocupare_max":2,"ocupare_max_total":4,"ocupare_standard":2}]}'];
+    $offer = [
+        'id_camera' => 12387, 'id_rateplan' => 20001, 'nume_camera' => 'TÉST calendar deluxe',
+        'nume_rateplan' => 'TEST plan fixture-read-token',
+        'pret_camera' => $bookingMode === 'changed' ? '9999.99' : '1234.56',
+        'numar_camere' => $bookingMode === 'empty' ? 0 : 2,
+        'ocupare_min' => 4, 'ocupare_max' => $bookingMode === 'occupancy' ? 1 : 2,
+        'ocupare_max_total' => 4, 'ocupare_standard' => 2,
+    ];
+    if ($bookingMode === 'no_pms_price') unset($offer['pret_camera']);
+    $offers = [$offer];
+    if ($bookingMode === 'alternative' || $bookingMode === 'ambiguous_plan') {
+        $offers[] = array_replace($offer, ['id_rateplan' => 777, 'nume_rateplan' => $bookingMode === 'alternative' ? 'Standard' : 'Flexibil']);
+    }
+    return ['response' => ['code' => 200], 'body' => wp_json_encode(['camere' => $offers])];
 };
 function aq_booking_test_search(array $stay) {
     delete_transient('aq_booking_search_' . get_current_user_id());
     return aq_booking_search($stay);
 }
 function aq_booking_test_request(array $search): array {
-    return ['search_ref' => $search['reference'], 'offer_key' => 'aq-room-01:20001', 'idempotency_key' => wp_generate_uuid4(), 'name' => 'TEST Guest', 'email' => 'customer@example.invalid', 'phone' => '0000000000', 'city' => 'TEST City', 'street' => 'TEST Address'];
+    return ['search_ref' => $search['reference'], 'offer_key' => 'aq-room-01', 'idempotency_key' => wp_generate_uuid4(), 'name' => 'TEST Guest', 'email' => 'customer@example.invalid', 'phone' => '0000000000', 'city' => 'TEST City', 'street' => 'TEST Address'];
 }
 add_filter('pre_http_request', $bookingMock, 10, 3);
 try {
@@ -43,7 +61,7 @@ try {
     aeq(is_wp_error(aq_booking_search($bookingStay)) && is_wp_error(aq_booking_create([])) && is_wp_error(aq_booking_send(wp_generate_uuid4(), true)) && is_wp_error(aq_booking_history()) && count($bookingCalls) === $beforeCalls, 'Non-admin cannot search, create, send or read history');
     wp_set_current_user($bookingAdmin);
     $search = aq_booking_test_search($bookingStay);
-    aeq(!is_wp_error($search) && count($search['offers']) === 1 && $search['offers']['aq-room-01:20001']['price_cents'] === 123456 && $search['currency'] === 'RON', 'Fresh PMS prices and mapped eligible categories produce an exact-money quote');
+    aeq(!is_wp_error($search) && count($search['offers']) === 1 && $search['offers']['aq-room-01']['price_cents'] === 73499 && $search['currency'] === 'RON', 'A mapped calendar category uses the local rate despite a different PMS representative, price and misleading minimum');
     aeq(!str_contains(wp_json_encode($search), 'fixture-read-token'), 'Upstream rate labels cannot echo credentials into saved quotes or frontend');
     aeq(count($bookingCalls) === 2 && $bookingCalls[1]['copii'] === '2' && $bookingCalls[1]['varste_copii'] === '12,13', 'Website search calls calendar and availability using the actual party');
     aeq(is_wp_error(aq_booking_search($bookingStay)) && count($bookingCalls) === 2, 'Accidental rapid repeat searches throttled without network');
@@ -64,7 +82,7 @@ try {
     $changedContact = $form; $changedContact['email'] = 'different@example.invalid'; aeq(is_wp_error(aq_booking_create($changedContact)), 'Idempotency conflict cannot silently replace customer details');
     $row = aq_booking_request_row($requestRef);
     aeq(!str_contains($row['contact_ciphertext'], 'customer@example.invalid') && aq_booking_contact_plain($row['contact_ciphertext'])['email'] === 'customer@example.invalid', 'Contact encrypted at rest using established OpenSSL implementation');
-    aeq(json_decode($row['quote'], true)['offer']['price_cents'] === 123456 && $row['status'] === 'local_request' && $row['attempted'] === '0', 'Request uses server quote and remains local');
+    aeq(json_decode($row['quote'], true)['offer']['price_cents'] === 73499 && $row['status'] === 'local_request' && $row['attempted'] === '0', 'Request uses server quote and remains local');
     aeq(is_wp_error(aq_booking_send($requestRef, true)) && count($bookingCalls) === $beforeCalls, 'Disabled send cannot make network calls');
     $settings = ['revision' => aq_booking_settings_revision(), 'enabled' => '1'];
     aeq(is_wp_error(aq_booking_save_settings($settings)) && !aq_booking_live_enabled(), 'Enabling live writes requires separate explicit acknowledgment');
@@ -75,14 +93,18 @@ try {
     aeq(is_wp_error(aq_booking_send($requestRef, true)) && aq_booking_request_row($requestRef)['attempted'] === '0', 'Failed intent history save prevents PMS send and rolls back attempted flag');
     remove_filter('query', $blockHistory);
     aeq(count(array_filter($bookingCalls, static fn($call) => $call['actiune'] === 'send_booking')) === 0, 'No HTTP write when audit intent cannot be persisted');
-    $bookingMode = 'changed'; aeq(is_wp_error(aq_booking_send($requestRef, true)) && aq_booking_request_row($requestRef)['attempted'] === '0', 'Changed price blocks sending before persisting a network intent');
-    aeq(count(array_filter($bookingCalls, static fn($call) => $call['actiune'] === 'send_booking')) === 0, 'No send occurred during failed price revalidation');
+    $editedPricing = $bookingPricing;
+    $editedPricing['room_rates']['aq-room-01']['amount'] = '700.00';
+    update_option('aq_pricing', $editedPricing, false);
+    aeq(is_wp_error(aq_booking_send($requestRef, true)) && aq_booking_request_row($requestRef)['attempted'] === '0', 'Changed WordPress tariff invalidates old quote before sending');
+    aeq(count(array_filter($bookingCalls, static fn($call) => $call['actiune'] === 'send_booking')) === 0, 'No send occurred with a stale local price');
+    update_option('aq_pricing', $bookingPricing, false);
     $bookingMode = 'currency'; aeq(is_wp_error(aq_booking_send($requestRef, true)), 'Changed currency blocks PMS send');
     $bookingMode = 'empty'; aeq(is_wp_error(aq_booking_send($requestRef, true)), 'Disappearing stock blocks PMS send');
-    $bookingMode = 'success';
-    aeq(aq_booking_send($requestRef, true) === $requestRef, 'Confirmed request revalidates and completes one simulated PMS creation');
+    $bookingMode = 'changed';
+    aeq(aq_booking_send($requestRef, true) === $requestRef, 'A PMS price change does not prevent a verified WordPress-priced booking');
     $sendCalls = array_values(array_filter($bookingCalls, static fn($call) => $call['actiune'] === 'send_booking'));
-    aeq(count($sendCalls) === 1 && $sendCalls[0]['reservation']['rooms'][0]['price'] === '1234.56' && $sendCalls[0]['reservation']['rooms'][0]['child_ages'] === '12,13' && !isset($sendCalls[0]['reservation']['status'], $sendCalls[0]['reservation']['procent_plata']), 'Only exact revalidated room price and explicit party sent; no payment or experimental deposit');
+    aeq(count($sendCalls) === 1 && $sendCalls[0]['reservation']['rooms'][0]['id'] === '12387' && $sendCalls[0]['reservation']['rooms'][0]['price'] === '734.99' && $sendCalls[0]['reservation']['rooms'][0]['child_ages'] === '12,13' && !isset($sendCalls[0]['reservation']['status'], $sendCalls[0]['reservation']['procent_plata']), 'Only exact revalidated room price and explicit party sent; no payment or experimental deposit');
     aeq(aq_booking_request_row($requestRef)['status'] === 'pms_confirmed' && aq_booking_request_row($requestRef)['pms_id'] === '12345678901234567890', 'PMS creation confirmation and large external ID stored without precision loss');
     $beforeCalls = count($bookingCalls);
     aeq(is_wp_error(aq_booking_send($requestRef, true)) && is_wp_error(aq_booking_transport($requestRef)) && count($bookingCalls) === $beforeCalls, 'Completed send and transport cannot be replayed');
@@ -94,19 +116,32 @@ try {
     $bookingMode = 'network'; aeq(is_wp_error(aq_booking_test_search($bookingStay)), 'Failed search returns public-safe error and records failure');
     $bookingMode = 'empty'; $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [] && aq_booking_event_row($emptySearch['reference'])['status'] === 'no_offers', 'No-stock searches retained for demand reporting');
     $bookingMode = 'occupancy'; $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [], 'PMS adult occupancy limits are enforced rather than displaying all observed offers');
-    aeq($emptySearch['excluded'][0]['reason'] === 'pms_min_adults' && $emptySearch['excluded'][0]['limit'] === 3, 'Search explains which returned offer failed the PMS minimum');
+    aeq($emptySearch['excluded'][0]['reason'] === 'pms_max_adults' && $emptySearch['excluded'][0]['limit'] === 1, 'Search explains which returned offer failed the PMS capacity limit');
     set_transient('aq_booking_notice_' . get_current_user_id(), ['message' => 'TEST rezultat căutare', 'search_ref' => $emptySearch['reference']], 60);
     $_GET = ['aq_booking_preview' => '1'];
     ob_start(); aq_booking_page_html(); $excludedHtml = ob_get_clean();
-    aeq(str_contains($excludedHtml, 'Oferte primite: 1') && str_contains($excludedHtml, 'Limita minimă de adulți din 5starDesk este 3.') && !str_contains($excludedHtml, 'fixture-read-token') && !str_contains($excludedHtml, 'name="offer_key"'), 'Result survives missing redirect query and explains the excluded offer without making it selectable');
+    aeq(str_contains($excludedHtml, 'Oferte primite: 1') && str_contains($excludedHtml, 'Limita maximă de adulți din 5starDesk este 1.') && !str_contains($excludedHtml, 'fixture-read-token') && !str_contains($excludedHtml, 'name="offer_key"'), 'Result survives missing redirect query and explains the excluded offer without making it selectable');
     $bookingMode = 'success';
     $originalMappings = get_option('aq_channel_mappings');
     $unconfirmed = $originalMappings;
-    $unconfirmed['aq-room-01']['confirmed'] = false;
+    unset($unconfirmed['aq-room-01']);
     update_option('aq_channel_mappings', $unconfirmed, false);
     $unmappedSearch = aq_booking_test_search($bookingStay);
-    aeq($unmappedSearch['excluded'][0]['reason'] === 'mapping' && $unmappedSearch['offer_count'] === 0, 'Unconfirmed mappings are distinguished from sold-out offers');
+    aeq($unmappedSearch['excluded'][0]['reason'] === 'mapping' && $unmappedSearch['offer_count'] === 0, 'Missing category associations are distinguished from sold-out offers');
     update_option('aq_channel_mappings', $originalMappings, false);
+    $bookingMode = 'alternative'; $alternatives = aq_booking_test_search($bookingStay);
+    aeq($alternatives['offer_count'] === 1 && $alternatives['offers']['aq-room-01']['rate_id'] === '777' && $alternatives['offers']['aq-room-01']['price_cents'] === 73499, 'Single Standard plan is resolved internally when multiple options exist');
+    $bookingMode = 'ambiguous_plan'; $ambiguousPlans = aq_booking_test_search($bookingStay);
+    aeq($ambiguousPlans['offer_count'] === 0 && $ambiguousPlans['excluded'][0]['reason'] === 'pms_ambiguous', 'Ambiguous provider alternatives do not yield an arbitrary reservation route');
+    $bookingMode = 'no_pms_price'; $noPmsPrice = aq_booking_test_search($bookingStay);
+    aeq($noPmsPrice['offers']['aq-room-01']['price_cents'] === 73499, 'Availability can produce a local quote even with no provider price');
+    $noLocalPrice = $bookingPricing;
+    $noLocalPrice['room_rates'] = [];
+    update_option('aq_pricing', $noLocalPrice, false);
+    $withoutRates = aq_booking_test_search($bookingStay);
+    aeq($withoutRates['offer_count'] === 0 && $withoutRates['excluded'][0]['reason'] === 'aq_booking_rate_missing', 'Unconfigured periods or rates never fall back to PMS money');
+    update_option('aq_pricing', $bookingPricing, false);
+
     $bookingMode = 'success'; update_post_meta($bookingType, '_aq_max_children', '0'); $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [], 'Configured local child capacity also enforced'); update_post_meta($bookingType, '_aq_max_children', '2');
     $expiredSearch = aq_booking_test_search($bookingStay); $expiredPayload = $expiredSearch; $expiredPayload['expires_at'] = time() - 1;
     $wpdb->update(aq_booking_table('events'), ['payload' => wp_json_encode($expiredPayload)], ['reference' => $expiredSearch['reference']]);
@@ -139,12 +174,12 @@ try {
     $search = aq_booking_test_search($bookingStay);
     $_GET = ['aq_booking_preview' => '1', 'search' => $search['reference'], 'request' => $requestRef];
     ob_start(); aq_booking_page_html(); $bookingHtml = ob_get_clean();
-    aeq(str_contains($bookingHtml, '1234.56 RON') && str_contains($bookingHtml, 'Salvează cererea locală') && !str_contains($bookingHtml, 'fixture-read-token') && !str_contains($bookingHtml, 'customer@example.invalid'), 'Website preview shows real quote data but never keys or stored contacts');
+    aeq(str_contains($bookingHtml, '734.99 RON') && str_contains($bookingHtml, 'Salvează cererea locală') && !str_contains($bookingHtml, 'fixture-read-token') && !str_contains($bookingHtml, 'customer@example.invalid'), 'Website preview shows real quote data but never keys or stored contacts');
     aeq(aq_booking_save_settings(['revision' => aq_booking_settings_revision(), 'enabled' => '0']) === true && !aq_booking_live_enabled(), 'Administrator can disable sends without enable acknowledgment');
     $pending = aq_booking_create(aq_booking_test_request($search));
     $_GET = ['aq_booking_preview' => '1', 'request' => $pending]; ob_start(); aq_booking_page_html(); $disabledHtml = ob_get_clean();
     aeq(str_contains($disabledHtml, '<button type="submit" disabled>Trimite în 5starDesk</button>') && str_contains($disabledHtml, 'name="confirm_real"'), 'Disabled send state rendered for pending local request with explicit per-booking confirmation');
-    aeq(str_contains($disabledHtml, 'Cererea salvată') && str_contains($disabledHtml, $bookingStay['checkin'] . ' — ' . $bookingStay['checkout']) && str_contains($disabledHtml, '1234.56 RON'), 'Review page includes stay, category and quoted price before confirming a real booking');
+    aeq(str_contains($disabledHtml, 'Cererea salvată') && str_contains($disabledHtml, $bookingStay['checkin'] . ' — ' . $bookingStay['checkout']) && str_contains($disabledHtml, '734.99 RON'), 'Review page includes stay, category and quoted price before confirming a real booking');
     aeq(str_contains($bookingHtml, 'Confirmată în 5starDesk') && str_contains($bookingHtml, '12345678901234567890'), 'Confirmed reservation exposes the PMS confirmation number in the themed flow');
     ob_start(); aq_booking_admin_page(); $bookingAdminHtml = ob_get_clean();
     aeq(str_contains($bookingAdminHtml, 'booking-history') && str_contains($bookingAdminHtml, 'DEZACTIVATĂ'), 'History and n8n configuration visible to administrator');
@@ -179,4 +214,5 @@ try {
     remove_filter('pre_http_request', $bookingMock, 10); wp_set_current_user($bookingAdmin);
     foreach ($oldLimits as $field => $value) update_post_meta($bookingType, '_aq_' . $field, $value);
     update_option('aq_booking_settings', ['allow_live_send' => false], false);
+    update_option('aq_pricing', $previousPricing, false);
 }

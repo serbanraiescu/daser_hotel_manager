@@ -163,7 +163,10 @@ try {
     if (getenv('AQ_TEST_FACILITIES_SEED') === '1') require __DIR__ . '/catalog-seed-cases.php';
     if (getenv('AQ_TEST_PRICING') === '1') require __DIR__ . '/pricing-cases.php';
     if (getenv('AQ_TEST_CHANNEL') === '1') require __DIR__ . '/channel-cases.php';
-    if (getenv('AQ_TEST_BOOKING') === '1') require __DIR__ . '/booking-cases.php';
+    if (getenv('AQ_TEST_BOOKING') === '1') {
+        require __DIR__ . '/booking-pricing-cases.php';
+        require __DIR__ . '/booking-cases.php';
+    }
     $output = getenv('AQ_EDITOR_PREVIEW_DIR');
     if ($output) {
         if (!is_dir($output)) mkdir($output, 0777, true);

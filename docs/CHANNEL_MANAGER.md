@@ -11,7 +11,7 @@ Pagina Aquarius Hotel → Channel manager păstrează separat conexiunea, catego
 3. În Camere fizice, verifică numerele, categoriile și ID-urile propuse din proiect. Bifează confirmarea de sub tabel și salvează asocierile. Nicio propunere nu este aplicată automat.
 4. Testează conexiunea; această acțiune face numai get_calendar pentru intervalul ales în Verificare.
 5. În Verificare, alege perioada și scenariul de adulți/vârste, apoi citește calendarul și ofertele. Această acțiune face cel mult un get_calendar și un get_avail, fără retry.
-6. În Categorii, apasă „Citește din 5starDesk” sau folosește ultima citire reușită pentru aceeași conexiune. Selectează perechea ofertă/plan și numele exact din calendar pentru fiecare categorie. Confirmă manual și salvează. Lista este limitată la perioada/ocuparea citite; nu este inventarul complet al camerelor fizice.
+6. În Categorii, apasă „Citește categoriile din 5starDesk”, alege categoria din calendar în dreptul fiecărei categorii Aquarius și salvează. Formularele de asociere a categoriilor și camerelor fizice sunt separate.
 
 Cheile și asocierile folosesc formulare separate. O verificare folosește exclusiv configurația deja salvată. Nu se deduc planuri sau ID-uri reprezentative din ordinea rândurilor și nu se atribuie arbitrar primul ID al categoriei.
 
@@ -51,7 +51,7 @@ Ofertele pot reprezenta stoc grupat sub ID-ul unei camere fizice. Nu se însumea
 
 ## Păstrarea datelor
 
-Salvarea asocierilor verifică drepturi, nonce, confirmare explicită, inventarul formularului, versiunea metadatelor, unicitatea ID-urilor fizice și apartenența reprezentantului la categoria sa. Folosește lock și tranzacție InnoDB. Înainte de prima aplicare păstrează un snapshot privat al asocierilor și al existenței metadatelor. Se actualizează numai _aq_type_id/_aq_external_id și opțiunea proprie de mapare, fără wp_update_post și fără a atinge galerii, texte, capacități sau tarife.
+Salvarea categoriilor verifică drepturile, nonce-ul, versiunea formularului și unicitatea categoriei de calendar. Formularul camerelor fizice verifică și confirmarea explicită, inventarul și unicitatea ID-urilor fizice. Folosește lock și tranzacție InnoDB. Înainte de prima aplicare păstrează un snapshot privat al asocierilor și al existenței metadatelor. Se actualizează numai _aq_type_id/_aq_external_id și opțiunea proprie de mapare, fără wp_update_post și fără a atinge galerii, texte, capacități sau tarife.
 
 Revizia mapărilor exclude galeriile pentru a nu suprascrie editările foto paralele, dar include numerele, categoriile și ID-urile externe. Un formular vechi de cameră poate cere reîncărcare după schimbarea asocierii. Reprezentanții duplicați, mutați în altă categorie sau modificați în editor sunt considerați neconfirmați efectiv. Nu se rescriu singuri pentru a se potrivi. Rapoartele anterioare sunt marcate istorice după o schimbare de configurație.
 
@@ -63,7 +63,7 @@ Raportul privat are numai câmpuri allowlist, cu ecourile cheilor redactate. Nu 
 
 ## Limite înainte de booking real
 
-Trebuie verificată conexiunea reală de către administrator, apoi confirmate perioadele/planurile și semantica stocurilor grupate cu 5starDesk. Configurația WordPress de prețuri nu este modificată și nu devine automat sursă de ofertare. Clientul diagnostic blochează send_booking și platit înainte de transport. Nicio rezervare, plată sau promisiune de cameră fizică nu rezultă din panoul Channel manager. Calea separată de test administrativ din 1.8.0 este documentată în BOOKING_TEST.md și nu se activează prin acest panou.
+Trebuie verificată conexiunea reală de către administrator, apoi confirmate perioadele/planurile și semantica stocurilor grupate cu 5starDesk. Începând cu 1.10.0, fluxul de rezervare folosește prețurile definite în WordPress. Valorile de preț PMS din acest panou au rol de diagnostic. Clientul diagnostic blochează send_booking și platit înainte de transport. Nicio rezervare, plată sau promisiune de cameră fizică nu rezultă din panoul Channel manager. Calea separată de test administrativ din 1.8.0 este documentată în BOOKING_TEST.md și nu se activează prin acest panou.
 
 ## Testare
 
@@ -73,11 +73,11 @@ AQ_TEST_CHANNEL=1 extinde fixture-ul WordPress izolat din aquarius_laravel_test/
 
 Formularul păstrează ultimul scenariu valid și raportul arată adulții și vârstele copiilor trimise efectiv. Parametrii cererii rămân checkin/checkout ISO, adulti, copii și varste_copii. Calendarul disponibil nu confirmă eligibilitatea unei oferte pentru ocuparea și planul cerut. Motivul incidentului real nu poate fi dedus din vechiul cod generic pms_rejected; trebuie repetată verificarea după instalarea corecției. Nu au fost folosite chei sau apeluri reale în teste.
 
-## Lista de asociere 1.7.0
+## Asociere de categorie din 1.10.0
 
-Alegerile sunt construite exclusiv din ultimul raport cu calendar și oferte reușite pentru conexiunea curentă. Raportul nou include revizia conexiunii; un raport 1.6.2 poate fi reutilizat numai dacă revizia completă încă se potrivește. Lista nu constituie cache pentru booking și nu dovedește eligibilitatea ofertei pentru o rezervare viitoare. Nu se inventează apeluri de inventar sau date lipsă. Schimbarea conexiunii invalidează alegerile și confirmările bazate pe oferte.
+Alege numele categoriei din ultima citire a calendarului și salvează. Lista este disponibilă și dacă nu există oferte în perioada căutată. Aceeași categorie din calendar se poate asocia o singură dată. Revizia conexiunii și a inventarului protejează împotriva salvării unui formular rămas deschis în timpul altor modificări.
 
-La salvare, serverul rezolvă perechea din lista observată, verifică amprenta listei și numele de calendar și repetă validarea sub lock. Nu are încredere în ID-uri completate prin JavaScript. Reîmprospătarea nereușită nu șterge asocierile deja salvate; modificarea listei într-un alt tab cere reîncărcare pentru o selecție nouă. Nu se auto-selectează o ofertă după asemănarea numelui. Datele istorice rămân păstrate.
+Asocierile vechi cu nume de calendar unice se pot folosi în rezervări. ID-urile istorice rămân disponibile pentru verificare. Rezervarea rezolvă din răspunsul live perechea ID ofertă/plan necesară transportului, separat de tariful WordPress. Numele unei categorii din răspuns are prioritate față de numărul unei camere fizice.
 
 ## Mesaje pentru clienți
 

@@ -1,3 +1,10 @@
+# Aquarius 1.10.0 — Asociere de categorie și tarife WordPress
+
+- În Channel manager, fiecare categorie Aquarius se asociază cu o categorie din calendarul 5starDesk. Salvarea înregistrează selecția direct. Legăturile existente pe nume se păstrează, iar camerele fizice se gestionează separat.
+- Rezervările folosesc tarifele RON din Prețuri și reguli pentru fiecare noapte. Sunt aplicate regulile WordPress configurate pentru single, copii și adulți suplimentari. O regulă necesară sau o noapte fără tarif oprește oferta.
+- 5starDesk furnizează disponibilitatea și identificatorii tehnici pentru rezervare. Alegerea planului are loc automat dacă răspunsul conține o singură opțiune sau un singur plan Standard clar. Prețurile providerului rămân vizibile în diagnoza administrativă.
+- Trimiterea pentru administrator folosește totalul WordPress și verifică din nou stocul, moneda, identificatorii și configurația locală. Cererile vechi cu preț PMS rămân în istoric și trebuie refăcute pentru o trimitere nouă.
+
 # Aquarius 1.9.0 — Rezervare în tema WordPress
 
 - Pagina /rezervare/ folosește antetul și subsolul temei active și afișează căutarea, ofertele, formularul de contact și confirmarea PMS. Butoanele din antet, homepage și camere duc la aceeași pagină.

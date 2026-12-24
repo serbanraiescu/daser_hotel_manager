@@ -32,13 +32,18 @@ function aq_booking_excluded_html(array $offers, bool $open): void {
         $limit = (string) ($offer['limit'] ?? '');
         $reason = match ($offer['reason']) {
             'stock' => '5starDesk a raportat stoc zero.',
-            'mapping' => 'Această pereche ofertă/plan nu are o asociere confirmată cu o categorie Aquarius.',
-            'pms_min_adults' => 'Limita minimă de adulți din 5starDesk este ' . $limit . '.',
+            'mapping' => 'Categoria returnată de 5starDesk nu a putut fi legată de o categorie Aquarius.',
             'pms_max_adults' => 'Limita maximă de adulți din 5starDesk este ' . $limit . '.',
             'pms_max_total' => 'Limita totală de persoane din 5starDesk este ' . $limit . '.',
             'local_capacity' => 'Capacitatea totală din categoria Aquarius nu permite selecția.',
             'local_max_adults' => 'Limita de adulți din categoria Aquarius nu permite selecția.',
             'local_max_children' => 'Limita de copii din categoria Aquarius nu permite selecția.',
+            'pms_ambiguous' => '5starDesk a returnat mai multe planuri eligibile, fără un plan Standard identificabil univoc.',
+            'aq_booking_rate_missing', 'aq_booking_rate_period' => 'Tariful WordPress nu acoperă toate nopțile sejurului.',
+            'aq_booking_child_rule' => 'Verifică regulile WordPress pentru vârstele copiilor din selecție.',
+            'aq_booking_adult_rule' => 'Verifică regula WordPress pentru adulții suplimentari.',
+            'aq_booking_single_rule' => 'Verifică regula WordPress pentru ocuparea single.',
+            'aq_booking_rate_invalid' => 'Verifică tariful din Prețuri și reguli.',
             default => 'Oferta nu a trecut verificarea de eligibilitate.',
         };
         $label = $offer['name'] . ' / ' . $offer['rate_name'] . ' (ID ' . $offer['pms_id'] . ', plan ' . $offer['rate_id'] . ')';
@@ -46,7 +51,13 @@ function aq_booking_excluded_html(array $offers, bool $open): void {
     }
     echo '</ul>';
     if (in_array('mapping', array_column($offers, 'reason'), true)) {
-        echo '<p><a href="' . esc_url(aq_channel_url('categories')) . '">Confirmă asocierile de categorie în Channel manager</a></p>';
+        echo '<p><a href="' . esc_url(aq_channel_url('categories')) . '">Asociază categoriile în Channel manager</a></p>';
+    }
+    foreach ($offers as $offer) {
+        if (str_starts_with($offer['reason'], 'aq_booking_')) {
+            echo '<p><a href="' . esc_url(aq_pricing_url()) . '">Verifică prețurile și regulile din WordPress</a></p>';
+            break;
+        }
     }
     if (count($offers) > 50) echo '<p>Sunt afișate primele 50 de oferte excluse.</p>';
     echo '</details>';
@@ -55,7 +66,7 @@ function aq_booking_page_html(): void {
     if (!current_user_can('manage_options')) return;
     $notice = get_transient('aq_booking_notice_' . get_current_user_id()); delete_transient('aq_booking_notice_' . get_current_user_id());
     echo '<main id="continut" class="aq-booking-test" aria-labelledby="aq-booking-title"><h1 id="aq-booking-title" class="aq-booking-title">Rezervă o cameră</h1>';
-    echo '<p>Alege perioada și persoanele pentru o cameră. Prețurile afișate sunt totaluri pentru întregul sejur.</p>';
+    echo '<p>Alege perioada și persoanele pentru o cameră. Totalul cazării este calculat din tarifele configurate în WordPress.</p>';
     echo '<p><a href="' . esc_url(admin_url('admin.php?page=aq-bookings')) . '">Istoric și control trimitere</a> · Trimitere în 5starDesk: <strong>' . (aq_booking_live_enabled() ? 'activă' : 'oprită') . '</strong>.</p>';
     $message = is_array($notice) ? ($notice['message'] ?? '') : $notice;
     if (is_string($message) && $message !== '') echo '<p class="aq-booking-notice" role="status">' . esc_html($message) . '</p>';
@@ -83,12 +94,12 @@ function aq_booking_page_html(): void {
         else {
             echo '<p>Oferte observate: ' . esc_html((string) $quote['observed_count']) . ' · eligibile și asociate: ' . esc_html((string) $quote['offer_count']) . '. Se verifică limitele PMS și cele locale; o ofertă neeligibilă sau neasociată nu apare în selecție. Valabilitate: 15 minute.</p>';
             echo '<div class="aq-booking-offers">';
-            foreach ($quote['offers'] as $offer) echo '<div class="aq-booking-offer"><h3>' . esc_html($offer['name']) . ($offer['is_draft'] ? ' [draft]' : '') . '</h3><p>' . esc_html($offer['rate_name']) . '</p><p>Total sejur: <strong>' . esc_html(aq_pricing_decimal($offer['price_cents']) . ' ' . $quote['currency']) . '</strong></p></div>';
+            foreach ($quote['offers'] as $offer) echo '<div class="aq-booking-offer"><h3>' . esc_html($offer['name']) . ($offer['is_draft'] ? ' [draft]' : '') . '</h3><p>Total cazare: <strong>' . esc_html(aq_pricing_decimal($offer['price_cents']) . ' ' . $quote['currency']) . '</strong></p></div>';
             echo '</div>';
             aq_booking_form_start('create');
-            echo '<input type="hidden" name="search_ref" value="' . esc_attr($searchRef) . '"><input type="hidden" name="idempotency_key" value="' . esc_attr(wp_generate_uuid4()) . '"><label class="aq-booking-field"><span>Categorie și plan tarifar</span><select name="offer_key" required><option value="">Alege oferta</option>';
-            foreach ($quote['offers'] as $key => $offer) echo '<option value="' . esc_attr($key) . '">' . esc_html($offer['name'] . ($offer['is_draft'] ? ' [draft]' : '') . ' — ' . $offer['rate_name'] . ' — total ' . aq_pricing_decimal($offer['price_cents']) . ' ' . $quote['currency']) . '</option>';
-            echo '</select></label><p>Fotografiile prezintă categoria; camera fizică exactă se atribuie de recepție. Nu se calculează avansuri sau suplimente locale peste prețul PMS în acest test.</p><div class="aq-booking-fields">';
+            echo '<input type="hidden" name="search_ref" value="' . esc_attr($searchRef) . '"><input type="hidden" name="idempotency_key" value="' . esc_attr(wp_generate_uuid4()) . '"><label class="aq-booking-field"><span>Categorie de cameră</span><select name="offer_key" required><option value="">Alege oferta</option>';
+            foreach ($quote['offers'] as $key => $offer) echo '<option value="' . esc_attr($key) . '">' . esc_html($offer['name'] . ($offer['is_draft'] ? ' [draft]' : '') . ' — total ' . aq_pricing_decimal($offer['price_cents']) . ' ' . $quote['currency']) . '</option>';
+            echo '</select></label><p>Recepția atribuie camera fizică din categoria aleasă.</p><div class="aq-booking-fields">';
             foreach (['name' => ['Nume și prenume', 'text', 150], 'email' => ['Email', 'email', 254], 'phone' => ['Telefon', 'tel', 25], 'city' => ['Localitate (opțional)', 'text', 150], 'street' => ['Adresă (opțional)', 'text', 250]] as $key => [$label, $type, $max]) aq_booking_input($key, $label, '', $type, 'maxlength="' . $max . '"' . (in_array($key, ['name', 'email', 'phone'], true) ? ' required' : ''));
             echo '</div><button type="submit">Salvează cererea locală</button><p>Salvarea nu rezervă stoc în PMS și nu trimite emailuri.</p></form>';
         }
@@ -108,13 +119,13 @@ function aq_booking_page_html(): void {
             'sending', 'needs_reconciliation' => 'Necesită verificare în 5starDesk',
             default => $row['status'],
         };
-        echo '<section id="cerere"><h2>Cererea salvată</h2><p><strong>' . esc_html($quote['offer']['name']) . '</strong> · ' . esc_html($quote['offer']['rate_name']) . '</p>';
+        echo '<section id="cerere"><h2>Cererea salvată</h2><p><strong>' . esc_html($quote['offer']['name']) . '</strong></p>';
         echo '<p>' . esc_html($quote['stay']['checkin'] . ' — ' . $quote['stay']['checkout'] . ' · ' . $quote['stay']['adults'] . ' adulți · ' . count($quote['stay']['ages']) . ' copii') . '</p>';
         echo '<p>Stare: <strong>' . esc_html($statusLabel) . '</strong> · total ' . esc_html(aq_pricing_decimal($quote['offer']['price_cents']) . ' ' . $quote['currency']) . '.</p><p>Referință: <code>' . esc_html($row['reference']) . '</code></p>';
         if ($row['pms_id'] !== '') echo '<p>Rezervare confirmată de PMS: ' . esc_html($row['pms_id']) . '. Plata nu este verificată de acest modul.</p>';
         if ($row['status'] === 'sending' || $row['status'] === 'needs_reconciliation') echo '<p role="alert">Rezultatul necesită verificare manuală în 5starDesk. Nu retrimite și nu crea o copie înainte de reconciliere.</p>';
         if ($row['status'] === 'local_request') {
-            aq_booking_form_start('send'); echo '<input type="hidden" name="reference" value="' . esc_attr($row['reference']) . '"><label><input type="checkbox" name="confirm_real" value="1" required> Confirm crearea unei rezervări REALE de test în 5starDesk. Disponibilitatea și prețul vor fi recitite.</label><p><button type="submit"' . (!aq_booking_live_enabled() ? ' disabled' : '') . '>Trimite în 5starDesk</button></p></form>';
+            aq_booking_form_start('send'); echo '<input type="hidden" name="reference" value="' . esc_attr($row['reference']) . '"><label><input type="checkbox" name="confirm_real" value="1" required> Confirm crearea unei rezervări REALE de test în 5starDesk. Disponibilitatea din 5starDesk și tariful WordPress vor fi verificate din nou.</label><p><button type="submit"' . (!aq_booking_live_enabled() ? ' disabled' : '') . '>Trimite în 5starDesk</button></p></form>';
         }
         echo '</section>';
     }

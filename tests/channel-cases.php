@@ -26,15 +26,14 @@ foreach ($defaults as $number => $source) {
         update_post_meta($id, '_aq_number', (string) $number); update_post_meta($id, '_aq_type_id', (string) $types[$source['type']]['id']);
     }
 }
-function aq_channel_mapping_request(): array {
-    $inventory = aq_channel_inventory(); $types = [];
-    foreach ($inventory['types'] as $stable => $type) {
-        $row = get_option('aq_channel_mappings', [])[$stable] ?? [];
-        $types[$stable] = ['representative_id' => $row['representative_id'] ?? $type['external_id'], 'rate_id' => $row['rate_id'] ?? '', 'calendar_name' => $row['calendar_name'] ?? '', 'confirmed' => !empty($row['confirmed']) ? '1' : ''];
-    }
-    return ['revision' => aq_channel_mapping_revision(), 'mapping_present' => '1', 'confirm_mapping' => '1', 'units' => aq_channel_proposed_units($inventory), 'types' => $types];
+function aq_channel_physical_request(): array {
+    return [
+        'revision' => aq_channel_mapping_revision(), 'mapping_present' => '1',
+        'mapping_scope' => 'physical', 'confirm_mapping' => '1',
+        'units' => aq_channel_proposed_units(aq_channel_inventory()),
+    ];
 }
-$request = aq_channel_mapping_request(); $units = $request['units'];
+$request = aq_channel_physical_request(); $units = $request['units'];
 aeq(count(array_filter($units, static fn($u) => $u['external_id'] !== '')) === 13 && get_post_meta($room, '_aq_external_id', true) === '', 'Confirmed physical associations are proposals, not automatic metadata writes');
 $snapshotGallery = get_post_meta($category, '_aq_gallery', true); $snapshotPricing = get_option('aq_pricing'); $snapshotGeneral = get_option('aq_general'); $snapshotText = get_post($room)->post_content;
 $noConfirm = $request; unset($noConfirm['confirm_mapping']);
@@ -47,27 +46,32 @@ $block = static fn($value, $object, $key) => $key === '_aq_external_id' ? false 
 add_filter('update_post_metadata', $block, 10, 3);
 aeq(is_wp_error(aq_channel_save_mapping($request)) && get_post_meta($room, '_aq_external_id', true) === '' && get_option('aq_channel_mapping_original', null) === null, 'Failed mapping write rolls back all associations and snapshot');
 remove_filter('update_post_metadata', $block, 10);
-$request['types']['aq-room-01'] = ['representative_id' => '12379', 'rate_id' => '20001', 'calendar_name' => 'TEST calendar deluxe', 'confirmed' => '1'];
-aeq(aq_channel_save_mapping($request) === true, 'Confirmed mappings save without touching gallery data');
+aeq(aq_channel_save_mapping($request) === true, 'Confirmed physical mappings save without touching gallery data');
 aeq(get_post_meta($room, '_aq_external_id', true) === '12380' && get_post_meta($other, '_aq_external_id', true) === '12379', 'Existing physical room numbers receive the exact confirmed external IDs');
-aeq(aq_channel_effective_mappings()['aq-room-01']['effective_confirmed'] === true && !aq_channel_effective_mappings()['aq-room-02']['effective_confirmed'], 'Only explicitly configured category representatives are effective');
+// Reproduce a category association saved by the old combined form before upgrading.
+$legacyMappings = ['aq-room-01' => ['representative_id' => '12379', 'rate_id' => '20001', 'calendar_name' => 'TEST calendar deluxe', 'confirmed' => true, 'association_kind' => 'physical']];
+update_option('aq_channel_mappings', $legacyMappings, false);
+update_post_meta($types['aq-room-01']['id'], '_aq_external_id', '12379');
+aeq(aq_channel_effective_mappings()['aq-room-01']['effective_confirmed'] === true && !isset(aq_channel_effective_mappings()['aq-room-02']), 'Earlier confirmed representatives remain readable after simplifying mapping saves');
 update_post_meta($room, '_aq_external_id', '12379');
 aeq(!aq_channel_effective_mappings()['aq-room-01']['effective_confirmed'], 'Duplicate IDs introduced outside this page invalidate effective mapping');
 update_post_meta($room, '_aq_external_id', '12380');
 aeq(get_post_meta($category, '_aq_gallery', true) === $snapshotGallery && get_post($room)->post_content === $snapshotText && get_option('aq_pricing') === $snapshotPricing && get_option('aq_general') === $snapshotGeneral, 'Mappings preserve photos, room content, financial settings and general details');
-$bad = aq_channel_mapping_request(); $bad['types']['aq-room-01']['representative_id'] = '12375';
-aeq(is_wp_error(aq_channel_save_mapping($bad)), 'Representative cannot belong to another local category');
-$stale = aq_channel_mapping_request(); update_post_meta($room, '_aq_external_id', '999998');
+$oldForm = aq_channel_physical_request();
+$oldForm['mapping_scope'] = 'legacy';
+$oldForm['types'] = ['aq-room-01' => ['representative_id' => '12375']];
+aeq(is_wp_error(aq_channel_save_mapping($oldForm)) && get_option('aq_channel_mappings') === $legacyMappings, 'Old combined save cannot modify retained historical associations');
+$stale = aq_channel_physical_request(); update_post_meta($room, '_aq_external_id', '999998');
 aeq(is_wp_error(aq_channel_save_mapping($stale)), 'Concurrent room edits invalidate an old mapping form');
 update_post_meta($room, '_aq_external_id', '12380');
 $originalParent = get_post_meta($other, '_aq_type_id', true); update_post_meta($other, '_aq_type_id', (string) $types['aq-room-02']['id']);
 aeq(!aq_channel_effective_mappings()['aq-room-01']['effective_confirmed'], 'Moving a physical representative invalidates its effective category mapping');
 update_post_meta($other, '_aq_type_id', $originalParent);
-$cached = aq_channel_mapping_request();
+$cached = aq_channel_physical_request();
 $wpdb->update($wpdb->postmeta, ['meta_value' => '999997'], ['post_id' => $room, 'meta_key' => '_aq_external_id']);
 aeq(is_wp_error(aq_channel_save_mapping($cached)) && get_post_meta($room, '_aq_external_id', true) === '999997', 'Locked mapping save refreshes metadata and detects changes outside its request cache');
 update_post_meta($room, '_aq_external_id', '12380');
-$photoRequest = aq_channel_mapping_request(); $newGallery = get_post_meta($room, '_aq_gallery', true); $newGallery[0]['caption'] = 'TEST galerie editată în paralel'; update_post_meta($room, '_aq_gallery', $newGallery);
+$photoRequest = aq_channel_physical_request(); $newGallery = get_post_meta($room, '_aq_gallery', true); $newGallery[0]['caption'] = 'TEST galerie editată în paralel'; update_post_meta($room, '_aq_gallery', $newGallery);
 aeq(aq_channel_save_mapping($photoRequest) === true && get_post_meta($room, '_aq_gallery', true) === $newGallery, 'Parallel gallery edits do not conflict with mapping and cannot be overwritten by it');
 $channelConnection = ['revision' => aq_channel_connection_revision(), 'connection_present' => '1', 'read_enabled' => '1', 't' => 'fixture-read-key', 't1' => 'fixture-read-token'];
 aeq(aq_channel_save_connection($channelConnection) === true && aq_channel_keys() === ['t' => 'fixture-read-key', 't1' => 'fixture-read-token'], 'Credential setup round trips through the established OpenSSL implementation');
@@ -104,7 +108,11 @@ $mock = static function ($pre, $args, $url) use (&$httpMode, &$calls, $stay) {
     }
     if ($body['actiune'] === 'get_avail' && $httpMode === 'invalid_flag') return ['response' => ['code' => 200], 'body' => '{"ok":1,"camere":[]}'];
     $calendarDate = $httpMode === 'provider_dates' ? (new DateTimeImmutable($stay['checkin']))->format('d M Y') : ($httpMode === 'bad_calendar' ? 'invalid-date' : $stay['checkin']);
-    if ($body['actiune'] === 'get_calendar') $raw = '{"ok":true,"moneda":"RON","disp":{"TEST calendar deluxe":{' . wp_json_encode($calendarDate) . ':2}},"pret_minim":{"TEST calendar deluxe":{' . wp_json_encode($calendarDate) . ':159.75}},"secret_echo":"fixture-read-token"}';
+    if ($body['actiune'] === 'get_calendar') {
+        $raw = '{"ok":true,"moneda":"RON","disp":{"TEST calendar deluxe":{' . wp_json_encode($calendarDate) . ':2}}';
+        if ($httpMode !== 'calendar_no_prices') $raw .= ',"pret_minim":{"TEST calendar deluxe":{' . wp_json_encode($calendarDate) . ':159.75}}';
+        $raw .= ',"secret_echo":"fixture-read-token"}';
+    }
     else $raw = '{"camere":[{"id_camera":12379,"id_rateplan":20001,"nume_camera":"TEST fixture-read-token deluxe","nume_rateplan":"TEST plan","pret_camera":1234.56,"numar_camere":2,"ocupare_min":4,"ocupare_max":4,"ocupare_max_total":4,"ocupare_standard":2}],"customer_email":"must-not-be-saved@example.invalid"}';
     return ['response' => ['code' => 200], 'body' => $raw];
 };
@@ -156,55 +164,63 @@ try {
     aeq(str_contains($failedHtml, 'Ai verificat doar conexiunea') && !str_contains($failedHtml, 'Nicio ofertă observată'), 'Connection-only test does not misleadingly present an empty offers table');
     $httpMode = 'success';
     $admin = get_current_user_id(); wp_set_current_user($author); $beforeCalls = count($calls);
-    aeq(is_wp_error(aq_channel_diagnose($stay)) && is_wp_error(aq_channel_save_mapping(aq_channel_mapping_request())) && is_wp_error(aq_channel_save_connection($keep)) && count($calls) === $beforeCalls, 'Non-administrators cannot configure or query the provider'); wp_set_current_user($admin);
+    aeq(is_wp_error(aq_channel_diagnose($stay)) && is_wp_error(aq_channel_save_mapping(aq_channel_physical_request())) && is_wp_error(aq_channel_save_connection($keep)) && count($calls) === $beforeCalls, 'Non-administrators cannot configure or query the provider'); wp_set_current_user($admin);
     update_option('aq_channel_connection', ['read_enabled' => false]); $beforeCalls = count($calls);
     aeq(is_wp_error(aq_channel_request('get_calendar', $stay)) && count($calls) === $beforeCalls, 'Disabled read mode performs no external calls');
     update_option('aq_channel_connection', ['read_enabled' => true]); $report = aq_channel_diagnose($stay);
     $discovered = aq_channel_discovery();
-    aeq(isset($discovered['offers']['12379:20001']) && $discovered['names'] === ['TEST calendar deluxe'], 'Discovery contains only observed ID/plan pairs and exact calendar names');
-    $beforeMappings = get_option('aq_channel_mappings', []); $beforeInventory = aq_channel_inventory();
-    $beforeCategoryIds = []; foreach ($beforeInventory['types'] as $stable => $type) $beforeCategoryIds[$stable] = $type['external_id'];
-    $selectRequest = aq_channel_mapping_request();
-    $selectRequest['discovery_revision'] = $discovered['revision'];
-    $selectRequest['mapping_scope'] = 'categories';
-    $selectRequest['units'][$room]['external_id'] = '999999';
-    $selectRequest['units'][$room]['type'] = 'aq-room-02';
-    $selectRequest['types']['aq-room-01']['confirmed'] = '';
-    $selectRequest['types']['aq-room-02'] = ['representative_id' => '', 'rate_id' => '', 'calendar_name' => 'TEST calendar deluxe', 'confirmed' => '1', 'offer_selection' => '12379:20001'];
-    $forged = $selectRequest; $forged['types']['aq-room-02']['offer_selection'] = '999999:20001';
-    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'Unobserved pair cannot be injected into a dropdown save');
+    aeq($discovered['names'] === ['TEST calendar deluxe'], 'Discovery returns only the exact names from the calendar');
+    $beforeMappings = get_option('aq_channel_mappings', []);
+    $beforeInventory = aq_channel_inventory();
+    $unchecked = $beforeMappings;
+    $unchecked['aq-room-01']['confirmed'] = false;
+    update_option('aq_channel_mappings', $unchecked, false);
+    $legacyCategory = aq_channel_booking_categories()['aq-room-01'];
+    aeq($legacyCategory['calendar_name'] === 'TEST calendar deluxe' && in_array('12379', $legacyCategory['offer_ids'], true), 'Saved legacy calendar mappings work without the former confirmation checkbox or requiring a saved rate');
+    $httpMode = 'calendar_no_prices';
+    $beforeCalls = count($calls);
+    $calendarOnly = aq_channel_diagnose($stay, false, false);
+    $httpMode = 'success';
+    $calendarChoices = aq_channel_discovery();
+    aeq($calendarChoices['names'] === ['TEST calendar deluxe'] && $calendarOnly['offers_status'] === 'not_requested' && $calendarOnly['calendar']['days'][0]['from_cents'] === null && count($calls) === $beforeCalls + 1, 'Simple mapping choices come from one calendar read without requiring offers or price fields');
+    $selectRequest = [
+        'revision' => aq_channel_mapping_revision(), 'discovery_revision' => $calendarChoices['revision'],
+        'mapping_present' => '1', 'mapping_scope' => 'categories',
+        'types' => array_fill_keys(array_keys($beforeInventory['types']), ['calendar_name' => '']),
+    ];
+    $selectRequest['types']['aq-room-02']['calendar_name'] = 'TEST calendar deluxe';
     $forged = $selectRequest; $forged['discovery_revision'] = str_repeat('0', 64);
-    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'Replaced discovery list invalidates a stale selection');
+    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'Replaced calendar list invalidates a stale selection');
     $forged = $selectRequest; $forged['types']['aq-room-02']['calendar_name'] = 'Guessed calendar';
-    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'New offer mapping requires an exact observed calendar name');
-    $forged = $selectRequest; $forged['types']['aq-room-01']['confirmed'] = '1';
-    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'One representative cannot confirm two local categories');
-    aeq(aq_channel_save_mapping($selectRequest) === true, 'Observed offer and plan save without JavaScript or a matching physical room');
-    $savedOffer = get_option('aq_channel_mappings')['aq-room-02'];
-    aeq($savedOffer['representative_id'] === '12379' && $savedOffer['rate_id'] === '20001' && $savedOffer['association_kind'] === 'offer' && aq_channel_effective_mappings()['aq-room-02']['effective_confirmed'], 'Server resolves observed IDs and records category-level provenance');
-    aeq(aq_channel_inventory()['units'] === $beforeInventory['units'], 'Selecting a category offer does not remap any physical room or its parent');
-    aeq(isset(aq_channel_discovery()['offers']['12379:20001']), 'Mapping save does not discard observations made with the same connection');
-    $keepRequest = aq_channel_mapping_request();
-    $forged = $keepRequest; $forged['types']['aq-room-02']['calendar_name'] = 'Injected calendar';
-    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'Saved offer provenance cannot validate an unobserved replacement calendar name');
-    $failedRead = $report; $failedRead['offers_status'] = 'aq_channel_network'; $failedRead['offers'] = []; update_option('aq_channel_report', $failedRead, false);
-    aeq(aq_channel_discovery()['offers'] === [] && aq_channel_save_mapping($keepRequest) === true && aq_channel_effective_mappings()['aq-room-02']['effective_confirmed'], 'Failed refresh offers no choices but preserves the saved category association');
+    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'New category associations require an exact observed calendar name');
+    $forged = $selectRequest; $forged['types']['aq-room-01']['calendar_name'] = 'TEST calendar deluxe';
+    aeq(is_wp_error(aq_channel_save_mapping($forged)), 'One calendar category cannot be associated to two WordPress categories');
+    aeq(aq_channel_save_mapping($selectRequest) === true, 'Category naming saves with no confirmation, offer ID, rate, or physical-room payload');
+    $saved = get_option('aq_channel_mappings');
+    aeq($saved['aq-room-01']['calendar_name'] === 'TEST calendar deluxe' && $saved['aq-room-01']['booking_calendar_name'] === '' && $saved['aq-room-01']['rate_id'] === $beforeMappings['aq-room-01']['rate_id'], 'Removing a category association preserves historical metadata and does not restore it as the effective category');
+    $active = aq_channel_booking_categories();
+    aeq(!isset($active['aq-room-01']) && $active['aq-room-02']['calendar_name'] === 'TEST calendar deluxe' && in_array('12381', $active['aq-room-02']['offer_ids'], true) && !in_array('12379', $active['aq-room-02']['offer_ids'], true), 'Booking uses the simple association with matching saved physical references only');
+    aeq(aq_channel_inventory() === $beforeInventory, 'Simple category saves cannot overwrite physical or category post metadata');
+    $physicalRequest = aq_channel_physical_request();
+    aeq(aq_channel_save_mapping($physicalRequest) === true && get_option('aq_channel_mappings') === $saved, 'Physical save is independent of category form and preserves saved category mappings');
+    $keepRequest = $selectRequest; $keepRequest['revision'] = aq_channel_mapping_revision();
+    $failedRead = $report; $failedRead['calendar_status'] = 'aq_channel_network'; update_option('aq_channel_report', $failedRead, false);
+    aeq(aq_channel_discovery()['names'] === [] && aq_channel_save_mapping($keepRequest) === true && aq_channel_booking_categories()['aq-room-02']['calendar_name'] === 'TEST calendar deluxe', 'Failed calendar refresh preserves an existing category association');
     update_option('aq_channel_report', $report, false);
     $oldSettings = get_option('aq_channel_connection'); update_option('aq_channel_connection', ['read_enabled' => false]);
-    aeq(aq_channel_discovery()['offers'] === [] && !aq_channel_effective_mappings()['aq-room-02']['effective_confirmed'] && is_wp_error(aq_channel_save_mapping(aq_channel_mapping_request())), 'Changed connection invalidates discovery and requires reconfirming observed associations');
+    aeq(aq_channel_discovery()['names'] === [] && !isset(aq_channel_booking_categories()['aq-room-02']) && is_wp_error(aq_channel_save_mapping($keepRequest)), 'Changed connection invalidates old calendar choices before remapping');
     update_option('aq_channel_connection', $oldSettings);
     update_option('aq_channel_mappings', $beforeMappings, false);
-    foreach ($beforeInventory['types'] as $stable => $type) update_post_meta($type['id'], '_aq_external_id', $beforeCategoryIds[$stable]);
     update_option('aq_channel_report', $report, false);
     $legacyReport = $report; unset($legacyReport['connection_revision']); update_option('aq_channel_report', $legacyReport, false);
-    aeq(isset(aq_channel_discovery()['offers']['12379:20001']), 'Existing 1.6.2 successful report can populate choices when the full configuration still matches');
+    aeq(aq_channel_discovery()['names'] === ['TEST calendar deluxe'], 'Existing 1.6.2 successful report can populate choices when the full configuration still matches');
     $legacyReport['revision'] = str_repeat('0', 64); update_option('aq_channel_report', $legacyReport, false);
-    aeq(aq_channel_discovery()['offers'] === [], 'Legacy report from a different configuration is never reused as current choices');
+    aeq(aq_channel_discovery()['names'] === [], 'Legacy report from a different configuration is never reused as current choices');
     update_option('aq_channel_report', $report, false);
 } finally { remove_filter('pre_http_request', $mock, 10); }
 aeq(get_option('aq_pricing') === $snapshotPricing && get_post_meta($category, '_aq_gallery', true) === $snapshotGallery, 'Provider diagnostics never import local prices or change photos');
 $_GET = ['page' => 'aq-channel']; ob_start(); aq_channel_page(); $channelHtml = ob_get_clean();
-aeq(substr_count($channelHtml, 'data-channel-tab=') === 4 && str_contains($channelHtml, 'name="aq_channel_connection_nonce"') && str_contains($channelHtml, 'name="aq_channel_mapping_nonce"'), 'Four admin tabs and separate nonce-protected operations render');
+aeq(substr_count($channelHtml, 'data-channel-tab=') === 4 && str_contains($channelHtml, 'name="aq_channel_connection_nonce"') && str_contains($channelHtml, 'name="aq_channel_mapping_nonce"') && str_contains($channelHtml, 'name="aq_channel_categories_nonce"'), 'Four admin tabs and separate nonce-protected operations render');
 aeq(!str_contains($channelHtml, 'fixture-read-key') && !str_contains($channelHtml, 'fixture-read-token') && str_contains($channelHtml, 'value="" autocomplete="new-password"'), 'Saved credentials never rehydrate into form HTML or reports');
 $recovery = aq_channel_recover_mapping(['t' => 'fixture-read-key', 'aq_channel_mapping_nonce' => 'DO-NOT-STORE', 'units' => [$room => ['type' => 'aq-room-01', 'external_id' => ['bad']]], 'types' => ['aq-room-01' => ['representative_id' => '12379', 'rate_id' => '20001', 'calendar_name' => 'TEST fixture-read-token']]]);
 aeq(!isset($recovery['t'], $recovery['aq_channel_mapping_nonce'], $recovery['units'][$room]['external_id']) && !str_contains(serialize($recovery), 'fixture-read-token'), 'Mapping recovery excludes credentials, nonce and malformed IDs, and redacts echoed secrets');

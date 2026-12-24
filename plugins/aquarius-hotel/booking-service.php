@@ -7,51 +7,77 @@ function aq_booking_live_enabled(): bool {
     return get_option('aq_booking_settings', [])['allow_live_send'] ?? false;
 }
 function aq_booking_current_revision(): string {
-    foreach (['aq_channel_connection', 'aq_channel_credentials', 'aq_channel_mappings'] as $option) wp_cache_delete($option, 'options');
+    foreach (['alloptions', 'notoptions', 'aq_channel_connection', 'aq_channel_credentials', 'aq_channel_mappings', 'aq_pricing'] as $option) wp_cache_delete($option, 'options');
     wp_cache_delete('last_changed', 'posts');
     $inventory = aq_channel_inventory();
     if (!is_wp_error($inventory)) foreach (array_merge(array_column($inventory['types'], 'id'), array_keys($inventory['units'])) as $id) clean_post_cache($id);
-    return aq_channel_revision();
+    return hash('sha256', 'wordpress-pricing-v1|' . aq_channel_revision() . '|' . aq_booking_pricing_revision());
 }
 function aq_booking_fetch(array $stay) {
     if (!current_user_can('manage_options')) return aq_booking_error('access');
     $calendar = aq_channel_request('get_calendar', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout']]);
     if (is_wp_error($calendar)) return $calendar;
-    $calendar = aq_channel_calendar($calendar, $stay); if (is_wp_error($calendar)) return $calendar;
-    $raw = aq_channel_request('get_avail', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout'], 'adulti' => (string) $stay['adults'], 'varste_copii' => implode(',', $stay['ages'])]);
+    $calendar = aq_channel_calendar($calendar, $stay, false);
+    if (is_wp_error($calendar)) return $calendar;
+    if ($calendar['currency'] !== 'RON') return aq_booking_error('currency');
+
+    $raw = aq_channel_request('get_avail', [
+        'checkin' => $stay['checkin'], 'checkout' => $stay['checkout'],
+        'adulti' => (string) $stay['adults'], 'varste_copii' => implode(',', $stay['ages']),
+    ]);
     if (is_wp_error($raw)) return $raw;
-    $offers = aq_channel_offers($raw); if (is_wp_error($offers)) return $offers;
-    $inventory = aq_channel_inventory(); if (is_wp_error($inventory)) return $inventory;
-    $mappings = aq_channel_effective_mappings();
+    $offers = aq_channel_offers($raw, false);
+    if (is_wp_error($offers)) return $offers;
+
+    $inventory = aq_channel_inventory();
+    if (is_wp_error($inventory)) return $inventory;
     $keys = aq_channel_keys();
     if (is_wp_error($keys)) return $keys;
 
-    $configured = [];
-    foreach ($mappings as $stable => $mapping) {
-        if (empty($mapping['effective_confirmed']) || !isset($inventory['types'][$stable])) continue;
+    $calendarNames = [];
+    foreach ($calendar['names'] as $name) {
+        $calendarNames[aq_channel_normalize_category_name($name)][] = $name;
+    }
+    $byName = [];
+    $byId = [];
+    $posts = [];
+    foreach (aq_channel_booking_categories($inventory) as $stable => $mapping) {
+        $name = aq_channel_normalize_category_name($mapping['calendar_name']);
+        if (count($calendarNames[$name] ?? []) !== 1) continue;
+
         $post = get_post($inventory['types'][$stable]['id']);
         if (!$post || !in_array($post->post_status, ['publish', 'draft', 'private'], true)) continue;
-        $pair = $mapping['representative_id'] . ':' . $mapping['rate_id'];
-        $configured[$pair] = ['category' => $stable, 'post' => $post];
+        $posts[$stable] = $post;
+        $byName[$name][] = $stable;
+        foreach ($mapping['offer_ids'] as $id) $byId[$id][] = $stable;
     }
 
-    $eligible = [];
+    $pricing = aq_booking_pricing_snapshot();
+    $prices = [];
+    $candidates = [];
     $excluded = [];
     $children = count($stay['ages']);
     $total = $stay['adults'] + $children;
     foreach ($offers as $offer) {
-        $pair = $offer['id'] . ':' . $offer['rate_id'];
-        $match = $configured[$pair] ?? null;
+        $name = aq_channel_normalize_category_name($offer['name']);
+        // A live category label takes precedence over a physical ID or historical representative.
+        $matches = isset($calendarNames[$name]) ? ($byName[$name] ?? []) : ($byId[$offer['id']] ?? []);
+        $stable = count($matches) === 1 ? $matches[0] : null;
         $limits = $offer['limits'];
         $reason = '';
+        $limit = null;
         if ($offer['count'] < 1) $reason = 'stock';
-        elseif (!$match) $reason = 'mapping';
-        elseif ($stay['adults'] < $limits['ocupare_min']) $reason = 'pms_min_adults';
-        elseif ($stay['adults'] > $limits['ocupare_max']) $reason = 'pms_max_adults';
-        elseif ($total > $limits['ocupare_max_total']) $reason = 'pms_max_total';
-        else {
+        elseif ($stable === null) $reason = 'mapping';
+        // Aquarius supplies capacity in the PMS minimum field (see Laravel stage 3).
+        elseif ($stay['adults'] > $limits['ocupare_max']) {
+            $reason = 'pms_max_adults';
+            $limit = $limits['ocupare_max'];
+        } elseif ($total > $limits['ocupare_max_total']) {
+            $reason = 'pms_max_total';
+            $limit = $limits['ocupare_max_total'];
+        } else {
             foreach (['capacity' => $total, 'max_adults' => $stay['adults'], 'max_children' => $children] as $field => $people) {
-                $value = get_post_meta($match['post']->ID, '_aq_' . $field, true);
+                $value = get_post_meta($posts[$stable]->ID, '_aq_' . $field, true);
                 if ($value === '') continue;
                 $ceiling = aq_pricing_integer($value, 100);
                 if (is_wp_error($ceiling) || $ceiling === null || $people > $ceiling) {
@@ -60,32 +86,44 @@ function aq_booking_fetch(array $stay) {
                 }
             }
         }
-        $rateName = aq_channel_provider_detail($offer['rate_name'], $keys) ?: 'Plan tarifar';
+        if ($reason === '') {
+            $price = $prices[$stable] ??= aq_booking_local_price($stable, $stay, $pricing);
+            if (is_wp_error($price)) $reason = $price->get_error_code();
+        }
+
+        $label = [
+            'name' => aq_channel_provider_detail($offer['name'], $keys) ?: 'Ofertă 5starDesk',
+            'rate_name' => aq_channel_provider_detail($offer['rate_name'], $keys) ?: 'Plan intern',
+            'pms_id' => $offer['id'], 'rate_id' => $offer['rate_id'],
+        ];
         if ($reason !== '') {
-            $excluded[] = [
-                'name' => aq_channel_provider_detail($offer['name'], $keys) ?: 'Ofertă 5starDesk',
-                'rate_name' => $rateName,
-                'pms_id' => $offer['id'],
-                'rate_id' => $offer['rate_id'],
-                'reason' => $reason,
-                'limit' => match ($reason) {
-                    'pms_min_adults' => $limits['ocupare_min'],
-                    'pms_max_adults' => $limits['ocupare_max'],
-                    'pms_max_total' => $limits['ocupare_max_total'],
-                    default => null,
-                },
-            ];
+            $excluded[] = $label + ['reason' => $reason, 'limit' => $limit];
             continue;
         }
-        $post = $match['post'];
-        $eligible[$match['category'] . ':' . $offer['rate_id']] = [
-            'category' => $match['category'], 'name' => $post->post_title,
-            'is_draft' => $post->post_status !== 'publish', 'pms_id' => $offer['id'],
-            'rate_id' => $offer['rate_id'], 'rate_name' => $rateName,
-            'price_cents' => $offer['price_cents'], 'count' => $offer['count'],
+
+        $candidates[$stable][] = [
+            'category' => $stable, 'name' => $posts[$stable]->post_title,
+            'is_draft' => $posts[$stable]->post_status !== 'publish',
+            'pms_id' => $offer['id'], 'rate_id' => $offer['rate_id'],
+            'price_cents' => $price['total_cents'], 'count' => $offer['count'],
+            'is_standard' => aq_channel_normalize_category_name($offer['rate_name']) === 'standard',
+            'diagnostic' => $label,
         ];
     }
-    return ['currency' => $calendar['currency'], 'offers' => $eligible, 'observed_count' => count($offers), 'excluded' => $excluded];
+
+    $eligible = [];
+    foreach ($candidates as $stable => $rows) {
+        $standard = array_values(array_filter($rows, static fn(array $offer): bool => $offer['is_standard']));
+        if (count($rows) === 1) $offer = $rows[0];
+        elseif (count($standard) === 1) $offer = $standard[0];
+        else {
+            foreach ($rows as $candidate) $excluded[] = $candidate['diagnostic'] + ['reason' => 'pms_ambiguous', 'limit' => null];
+            continue;
+        }
+        unset($offer['diagnostic'], $offer['is_standard']);
+        $eligible[$stable] = $offer;
+    }
+    return ['currency' => 'RON', 'offers' => $eligible, 'observed_count' => count($offers), 'excluded' => $excluded];
 }
 function aq_booking_search(array $input) {
     if (!current_user_can('manage_options')) return aq_booking_error('access');
@@ -101,7 +139,7 @@ function aq_booking_search(array $input) {
         $event = aq_booking_event('search', 'failed', is_wp_error($stay) ? [] : $stay, '', '', ['public_code' => $public['code'], 'offer_count' => 0]);
         return is_wp_error($event) ? $event : $result;
     }
-    // A settings/mapping change during either HTTP request invalidates the entire quote.
+    // A mapping or local pricing change during either HTTP request invalidates the quote.
     if (!hash_equals($revision, aq_booking_current_revision())) {
         $event = aq_booking_event('search', 'failed', $stay, '', '', ['public_code' => 'expired', 'offer_count' => 0]);
         return is_wp_error($event) ? $event : aq_booking_error('expired');
