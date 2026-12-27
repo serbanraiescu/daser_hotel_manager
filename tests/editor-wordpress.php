@@ -165,6 +165,7 @@ try {
     if (getenv('AQ_TEST_CHANNEL') === '1') require __DIR__ . '/channel-cases.php';
     if (getenv('AQ_TEST_BOOKING') === '1') {
         require __DIR__ . '/booking-pricing-cases.php';
+        require __DIR__ . '/booking-group-cases.php';
         require __DIR__ . '/booking-cases.php';
     }
     $output = getenv('AQ_EDITOR_PREVIEW_DIR');
@@ -181,7 +182,25 @@ try {
         $scripts = '';
         foreach (['wp-includes/js/jquery/jquery.min.js', 'wp-includes/js/jquery/ui/core.min.js', 'wp-includes/js/jquery/ui/mouse.min.js', 'wp-includes/js/jquery/ui/sortable.min.js'] as $file) $scripts .= '<script>' . file_get_contents(ABSPATH . $file) . '</script>';
         foreach (['admin.js', 'room-editor.js', 'hotel-info.js', 'pricing.js', 'channel.js'] as $file) $scripts .= '<script>' . file_get_contents($repo . '/plugins/aquarius-hotel/' . $file) . '</script>';
-        if (getenv('AQ_TEST_BOOKING') === '1') foreach (['booking' => $bookingHtml, 'booking-admin' => $bookingAdminHtml] as $label => $html) file_put_contents($output . '/' . $label . '.html', '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TEST rezervări</title><style>' . $styles . '</style></head><body>' . ($label === 'booking' ? $html : '<main>' . $html . '</main>') . '</body></html>');
+        if (getenv('AQ_TEST_BOOKING') === '1') {
+            $plugin = $repo . '/plugins/aquarius-hotel/';
+            $theme = $repo . '/themes/daser-aquarius-hotel/';
+            $homeFixture = '<main><h1>Aquarius</h1><div class="container booking-wrap" style="margin-top:5rem">' . $themeBooking . '</div></main>';
+            foreach (['booking' => $bookingHtml, 'booking-group' => $groupBookingHtml, 'booking-home' => $homeFixture, 'booking-admin' => $bookingAdminHtml] as $label => $html) {
+                $bookingStyles = $styles;
+                if ($label === 'booking-admin') {
+                    $html = '<main>' . $html . '</main>';
+                } else {
+                    $bookingStyles = file_get_contents($theme . ($label === 'booking-home' ? 'home.css' : 'style.css'));
+                    $bookingStyles .= file_get_contents($theme . 'mobile-booking.css');
+                    if ($label !== 'booking-home') $bookingStyles .= file_get_contents($plugin . 'booking.css');
+                    $bookingStyles .= file_get_contents($plugin . 'booking-search.css');
+                    $html .= $testMobile . '<script>' . file_get_contents($plugin . 'booking-search.js') . '</script>';
+                    if ($label !== 'booking-home') $html .= '<script>' . file_get_contents($plugin . 'booking-checkout.js') . '</script>';
+                }
+                file_put_contents($output . '/' . $label . '.html', '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TEST rezervări</title><style>' . $bookingStyles . '</style></head><body>' . $html . '</body></html>');
+            }
+        }
         if (getenv('AQ_TEST_CHANNEL') === '1') {
             $_GET = ['page' => 'aq-channel']; ob_start(); aq_channel_page(); $html = ob_get_clean();
             file_put_contents($output . '/channel.html', '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TEST Channel manager</title><style>' . $styles . '</style></head><body class="wp-admin wp-core-ui"><main>' . $html . '</main>' . $scripts . '</body></html>');

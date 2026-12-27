@@ -1,0 +1,36 @@
+.aq-mobile-booking {
+    display: none;
+}
+
+/* The header already carries the reservation button from 650px up. */
+@media screen and (width < 650px) {
+    html {
+        --aq-reserve-button-height: max(48px, 3rem);
+        --aq-reserve-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        /* Reserve the bar height plus 8px for a focused link's outline. */
+        --aq-reserve-space: calc(11px + var(--aq-reserve-button-height) + var(--aq-reserve-bottom) + 8px);
+        scroll-padding-bottom: var(--aq-reserve-space);
+    }
+
+    body {
+        padding-bottom: var(--aq-reserve-space);
+    }
+
+    .aq-mobile-booking {
+        position: fixed;
+        z-index: 40;
+        inset: auto 0 0;
+        display: block;
+        padding: 10px max(16px, env(safe-area-inset-right, 0px)) var(--aq-reserve-bottom) max(16px, env(safe-area-inset-left, 0px));
+        border-top: 1px solid #c9b69b80;
+        background: var(--ivory, #f8f6f2);
+        box-shadow: 0 -4px 18px #292d2c12;
+    }
+
+    .aq-mobile-booking .button {
+        width: 100%;
+        min-height: var(--aq-reserve-button-height);
+        padding: 8px 12px;
+        font-size: .9375rem;
+    }
+}

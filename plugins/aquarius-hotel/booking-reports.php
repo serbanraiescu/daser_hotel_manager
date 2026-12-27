@@ -30,6 +30,7 @@ function aq_booking_history(array $query = []) {
         $item['occurred_at'] = str_replace(' ', 'T', $row['created_at']) . 'Z';
         $item['adults'] = (int) $row['adults']; $item['children'] = (int) $row['children']; $item['is_test'] = $row['is_test'] === '1';
         $payload = json_decode($row['payload'], true);
+        if ($row['checkin'] !== null) $item['room_count'] = (int) ($payload['room_count'] ?? 1);
         if (is_array($payload)) foreach (['category', 'price_cents', 'currency', 'pms_id', 'payment_status', 'offer_count', 'observed_count', 'public_code'] as $key) if (isset($payload[$key]) && is_scalar($payload[$key])) $item[$key] = $payload[$key];
         if (isset($item['price_cents'])) $item['price_cents'] = (string) $item['price_cents'];
         $items[] = $item;

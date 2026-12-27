@@ -3,3 +3,47 @@
 .aq-booking-offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px;margin:20px 0}.aq-booking-offer{padding:16px;border:1px solid #dcdcde;border-radius:4px}.aq-booking-test .aq-booking-offer h3{font-size:18px;line-height:1.4;margin:0 0 12px}.aq-booking-offer p{margin:8px 0}
 
 .aq-booking-test .aq-booking-title{font:500 clamp(1.75rem,4vw,2.4rem)/1.2 "EB Garamond",Georgia,serif;margin:0 0 16px}.aq-booking-test h3{margin:0 0 14px}.aq-booking-test input[type=checkbox]{width:1rem;height:1rem;margin:0 .4rem 0 0;vertical-align:middle}
+
+main.aq-booking-test {background:transparent}
+main.aq-booking-test :is([hidden], [data-step][hidden]) {display:none!important}
+main.aq-booking-test :is(section,.aq-booking-notice,[data-aq-checkout],legend),#rezervare-engine {scroll-margin-top:9rem}
+main.aq-booking-test section {border-color:#e4d8cf;border-radius:10px;padding:clamp(16px,3vw,32px)}
+main.aq-booking-test h2 {font:500 clamp(1.6rem,3vw,2rem)/1.2 var(--serif,Georgia,serif);color:#322524}
+.aq-control {font-size:.875rem}
+.aq-control a,.aq-booking-test details a {text-decoration:underline;text-underline-offset:3px}
+.aq-booking-test details:not([data-stay-guests]) {margin-top:24px;padding-top:16px;border-top:1px solid #e4d8cf;font-size:.875rem}
+.aq-booking-test summary {cursor:pointer}
+.aq-checkout-steps {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;list-style:none;padding:0;margin:20px 0 28px;color:#62544e}
+.aq-checkout-steps li {border-bottom:3px solid #e4d8cf;padding:8px 0;font-size:.93rem}
+.aq-checkout-steps [aria-current] {color:#8c1d18;font-weight:600;border-color:currentColor}
+[data-step] {min-width:0;margin:0 0 16px;padding:0;border:0}
+[data-step] legend {font:500 1.5rem/1.3 var(--serif,Georgia,serif);padding:0;margin:0 0 16px}
+[data-step] p {margin:0 0 16px}
+.aq-booking-offers {grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr))}
+.aq-booking-offer {display:flex;flex-direction:column;gap:12px;border:1px solid #d5c7bc;background:#fff;border-radius:8px;cursor:pointer;min-width:0}
+.aq-booking-offer img {width:100%;aspect-ratio:16/9;object-fit:cover;height:auto;border-radius:4px}
+.aq-booking-offer:hover,.aq-booking-offer:has(:checked) {background:#fff8f1;border-color:#8c1d18}
+.aq-booking-offer:has(:checked) {box-shadow:inset 0 0 0 1px #8c1d18}
+.aq-offer-heading,.aq-offer-total,.aq-check,.aq-checkout-actions {display:flex;align-items:center;gap:10px}
+.aq-booking-test [data-step] input:is([type=radio],[type=checkbox]) {appearance:auto;accent-color:#8c1d18;flex:none;width:1.15rem;height:1.15rem;margin:0;padding:0}
+.aq-offer-total {margin-top:auto;flex-wrap:wrap;justify-content:space-between;color:#69221e;border-top:1px solid #e4d8cf;padding-top:12px}
+.aq-offer-total strong {font-size:1.12rem}
+.aq-package,.aq-package>span {display:grid;gap:10px}
+.aq-package>span {gap:2px;font-size:.9rem}
+.aq-check {cursor:pointer;min-height:44px;margin-bottom:8px}
+.aq-booking-test textarea {font:inherit;min-width:0;width:100%;padding:12px;border:1px solid #767676;border-radius:4px;resize:vertical}
+.aq-checkout-actions {justify-content:flex-end;flex-wrap:wrap}
+.aq-checkout-actions button {margin:0}
+.aq-checkout-actions [data-prev] {margin-right:auto;background:white;color:#8c1d18;border:1px solid #8c1d18}
+[data-aq-review] {padding:18px;background:#faf6f1;margin-bottom:16px;border-radius:6px;white-space:pre-line}
+[data-aq-review] p {margin:8px 0;display:grid;grid-template-columns:28% 1fr;gap:8px}
+[data-aq-review] .aq-package {grid-column:-2/-1}
+[data-aq-review] .aq-package>span {border-bottom:1px solid #e4d8cf;padding:0 0 8px}
+@media(max-width:600px){
+    .aq-checkout-steps {grid-template-columns:1fr 1fr;margin:12px 0 20px}
+    .aq-checkout-steps li {padding:5px 0;font-size:.84rem}
+    [data-aq-review] p {grid-template-columns:1fr;gap:0}
+    [data-aq-review] {padding:12px}
+    .aq-booking-test .aq-booking-fields {gap:0}
+    .aq-checkout-actions {flex-direction:column-reverse}
+}

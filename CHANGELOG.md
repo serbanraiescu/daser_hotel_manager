@@ -1,3 +1,10 @@
+# Aquarius 1.11.0 — Rezervări individuale și de grup
+
+- Pagina principală și pagina de rezervare folosesc același formular pentru date, camere, adulți și vârstele copiilor. Pe telefoane, bara de jos păstrează la îndemână butonul „Rezervă acum”.
+- Pentru mai multe camere, oaspeții se pot repartiza automat sau manual. Fiecare variantă acoperă tot grupul și prezintă totalul în RON, cu prețul fiecărei camere.
+- Fluxul include solicitări de servicii, contact, facturare pe persoană fizică sau firmă și verificarea rezumatului. Trimiterea se face separat, după confirmarea administratorului și o nouă verificare a întregii selecții.
+- Istoricul și exportul n8n includ numărul camerelor. Diagnosticul diferențiază lipsa tarifului categoriei de perioada tarifară incompletă.
+
 # Aquarius 1.10.0 — Asociere de categorie și tarife WordPress
 
 - În Channel manager, fiecare categorie Aquarius se asociază cu o categorie din calendarul 5starDesk. Salvarea înregistrează selecția direct. Legăturile existente pe nume se păstrează, iar camerele fizice se gestionează separat.

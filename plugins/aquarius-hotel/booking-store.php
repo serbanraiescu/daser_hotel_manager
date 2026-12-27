@@ -92,6 +92,7 @@ function aq_booking_event(string $type, string $status, array $stay = [], string
     if (get_option('aq_booking_schema') !== '1') return aq_booking_error('storage');
     $reference = wp_generate_uuid4();
     if ($type === 'search') $search = $reference;
+    if ($stay) $payload['room_count'] = count($stay['rooms'] ?? [$stay]);
     $ok = $wpdb->insert(aq_booking_table('events'), ['reference' => $reference, 'created_at' => gmdate('Y-m-d H:i:s'), 'actor_id' => get_current_user_id(), 'event_type' => $type, 'status' => $status, 'search_ref' => $search, 'reservation_ref' => $reservation, 'checkin' => $stay['checkin'] ?? null, 'checkout' => $stay['checkout'] ?? null, 'adults' => $stay['adults'] ?? 0, 'children' => count($stay['ages'] ?? []), 'is_test' => 1, 'payload' => wp_json_encode($payload)]);
     return $ok === 1 ? $reference : aq_booking_error('storage');
 }

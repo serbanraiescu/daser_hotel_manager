@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
     try {
         for (const width of [1440, 768, 390]) {
             await page.setViewportSize({ width, height: 1000 });
-            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel', 'channel-error', 'channel-rejected', 'booking', 'booking-admin']) {
+            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel', 'channel-error', 'channel-rejected', 'booking', 'booking-group', 'booking-home', 'booking-admin']) {
                 await page.goto('http://127.0.0.1:4340/' + file + '.html');
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, file + ' horizontal overflow at ' + width);
                 if (file.startsWith('hotel-')) {
@@ -75,25 +75,93 @@ const assert = require('node:assert/strict');
                     assert(await page.locator('#aq-pricing-panel-payment').isVisible());
                     await page.locator('[name="pricing[deposit_percent]"]').fill('25');
                     await page.locator('[data-pricing-tab="rates"]').click();
-                } else if (file === 'booking' || file === 'booking-admin') {
+                } else if (file.startsWith('booking')) {
                     assert.equal((await page.content()).includes('fixture-read-token'), false);
                     assert.equal((await page.content()).includes('customer@example.invalid'), false);
-                    if (file === 'booking') {
-                        const searchForm = page.locator('form').first();
-                        assert.equal(await searchForm.locator('[name="action"]').inputValue(), 'aq_booking_search');
-                        assert.equal(await page.locator('[name="ages"]').inputValue(), '12,13');
-                        assert((await page.locator('[name="offer_key"]').innerText()).includes('734.99 RON'));
-                        assert((await page.locator('.aq-booking-offers').innerText()).includes('734.99 RON'));
-                        await page.locator('[name="offer_key"]').selectOption('aq-room-01');
-                        assert.equal(await page.locator('[name="email"]').inputValue(), '');
-                        const localForm = page.locator('form').nth(1);
-                        assert.equal(await localForm.evaluate(form => form.checkValidity()), false);
-                        await page.locator('[name="name"]').fill('TEST Guest');
-                        await page.locator('[name="email"]').fill('guest@example.invalid');
-                        await page.locator('[name="phone"]').fill('0000000000');
-                        assert.equal(await localForm.evaluate(form => form.checkValidity()), true);
-                        assert((await page.locator('body').innerText()).includes('Confirmată în 5starDesk'));
-                        assert.equal(await page.locator('[name="confirm_real"]').count(), 0);
+                    if (file !== 'booking-admin') {
+                        const search = page.locator('#aq-stay-search form');
+                        assert.equal(await search.locator('[name="action"]').inputValue(), 'aq_booking_search');
+                        const mobile = page.locator('.aq-mobile-booking a');
+                        assert.equal(await mobile.isVisible(), width < 650);
+                        if (width < 650) {
+                            await mobile.click();
+                            assert.equal(new URL(page.url()).hash, '#aq-stay-search');
+                            assert.equal(await mobile.evaluate(el => getComputedStyle(el.parentNode).position), 'fixed');
+                        }
+                        if (file === 'booking-home') {
+                            await page.locator('[data-stay-split]').click();
+                            await search.locator('[name="adults"]').fill('4');
+                            await search.locator('[data-stay-children]').fill('2');
+                            await search.locator('[data-stay-age="0"]').selectOption('0');
+                            assert.equal(await search.evaluate(f => f.checkValidity()), false);
+                            await search.locator('[data-stay-age="1"]').selectOption('13');
+                            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+                            await search.locator('[data-stay-done]').click();
+                            assert.equal(await search.evaluate(f => f.checkValidity()), true);
+                            const data = await search.evaluate(f => Array.from(new FormData(f)));
+                            assert.equal(Object.fromEntries(data).ages, '0,13');
+                            assert.equal(Object.fromEntries(data).preferred_rooms, '2');
+                            assert.deepEqual(data.filter(([name]) => name === 'room_adults[]').map(([,value]) => value), ['2','2']);
+                        } else {
+                            const group = file === 'booking-group';
+                            const total = group ? '1385.24 RON' : '734.99 RON';
+                            assert.equal(await search.locator('[name="ages"]').inputValue(), '12,13');
+                            await search.locator('summary').click();
+                            await search.locator('[data-stay-children]').fill('3');
+                            assert.equal(await page.locator('#oferte-rezervare').isVisible(), false);
+                            await search.locator('[data-stay-children]').fill('2');
+                            await search.locator('[data-stay-done]').click();
+                            if (group) {
+                                assert.deepEqual(await search.locator('[name="child_room[]"]').evaluateAll(fields => fields.map(f => f.value)), ['2', '2']);
+                                await search.locator('summary').click();
+                                await search.locator('[name="child_room[]"]').first().selectOption('1');
+                                assert.equal(await page.locator('#oferte-rezervare').isVisible(), false);
+                                await search.locator('[name="child_room[]"]').first().selectOption('2');
+                                await search.locator('[data-stay-done]').click();
+                            }
+                            assert((await page.locator('.aq-booking-offers').innerText()).includes(total));
+                            const checkout = page.locator('[data-aq-checkout]');
+                            const next = checkout.locator('[data-next]');
+                            await next.click();
+                            assert(await checkout.locator('[name="offer_key"]').first().isVisible());
+                            await checkout.locator('.aq-booking-offer').first().click();
+                            await next.click();
+                            await checkout.locator('[name="notes"]').fill('<TEST> camere apropiate');
+                            await next.click();
+                            await checkout.locator('[name="name"]').fill('TEST Guest');
+                            await checkout.locator('[name="email"]').fill('guest@example.invalid');
+                            await checkout.locator('[name="phone"]').fill('0000000000');
+                            await checkout.locator('[name="city"]').fill('TEST City');
+                            await checkout.locator('[name="street"]').fill('TEST Address');
+                            assert.equal(await checkout.locator('[name="tax_id"]').isVisible(), false);
+                            if (group) {
+                                await checkout.locator('[name="billing_type"]').selectOption('company');
+                                await next.click();
+                                assert(await checkout.locator('[name="tax_id"]').isVisible());
+                                await checkout.locator('[name="billing_name"]').fill('TEST Company');
+                                await checkout.locator('[name="tax_id"]').fill('TEST123');
+                            }
+                            await next.click();
+                            const review = checkout.locator('[data-aq-review]');
+                            assert((await review.innerText()).includes(total));
+                            assert((await review.innerText()).includes('<TEST> camere apropiate'));
+                            if (group) assert((await review.innerText()).includes('TEST123'));
+                            await checkout.locator('[data-prev]').click();
+                            assert.equal(await checkout.locator('[name="name"]').inputValue(), 'TEST Guest');
+                            await next.click();
+                            assert.equal(await checkout.evaluate(el => el.closest('form').checkValidity()), false);
+                            await checkout.locator('[name="reviewed"]').check();
+                            assert.equal(await checkout.evaluate(el => el.closest('form').checkValidity()), true);
+                            await checkout.evaluate(el => el.closest('form').addEventListener('submit', event => {
+                                el.dataset.accepted = String(!event.defaultPrevented);
+                                event.preventDefault();
+                            }, { once: true }));
+                            await checkout.locator('[data-save]').click();
+                            assert.equal(await checkout.getAttribute('data-accepted'), 'true');
+                            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+                            if (!group) assert((await page.locator('body').innerText()).includes('Confirmată în 5starDesk'));
+                            assert.equal(await page.locator('[name="confirm_real"]').count(), 0);
+                        }
                     } else {
                         assert((await page.locator('body').innerText()).includes('DEZACTIVATĂ'));
                         assert((await page.locator('body').innerText()).includes('Perioade căutate frecvent'));
@@ -170,6 +238,6 @@ const assert = require('node:assert/strict');
         }
         assert.deepEqual(errors, []);
         fs.writeFileSync(path.join(output, 'browser-audit.json'), JSON.stringify({ errors, results }, null, 2));
-        console.log('30 responsive browser scenarios passed: catalog, rooms, pricing, channel forms/scenarios and safe provider refusals; no serious/critical axe violations.');
+        console.log(results.length + ' responsive browser scenarios passed including booking, groups and the mobile bar; no serious/critical axe violations.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -101,11 +101,13 @@ Verificările locale nu înlocuiesc primul test complet de actualizare în WordP
 
 Mesajele pentru clienți sunt disponibile prin `aq_channel_public_notice`, cu previzualizare în panou. Textul tehnic al providerului nu este transmis publicului, iar nopțile minime nu sunt inventate. Formularul public live nu este activat de acest update; tema păstrează contactul pentru rezervări.
 
-## Rezervări de test și istoric — 1.8.0
+## Rezervări individuale și de grup — 1.11.0
 
 Deschide **Rezervă acum** în tema WordPress sau folosește **Aquarius Hotel → Rezervări și istoric → Deschide pagina de rezervare**. Din 1.9.0, fluxul se află la `/rezervare/`. Numai administratorii autentificați pot căuta sau salva cereri; vizitatorii continuă să vadă landingul. Actualizează și tema pentru butonul de test din zona de disponibilitate; fără tema actualizată poți folosi linkul din administrare.
 
-Trimiterea reală este oprită implicit. Salvarea cererii este locală. Pentru un test real, administratorul activează separat trimiterea și confirmă fiecare cerere; pot rezulta rezervări reale în PMS chiar cu landingul activ. Nu există plăți, avans calculat, emailuri sau retry automat. O cameră per cerere. Totalul cazării vine din tarifele RON WordPress și din regulile de ocupare configurate. Disponibilitatea și identificatorii de trimitere sunt verificați din nou în PMS înainte de trimitere.
+Pe pagina principală și în pagina de rezervare, alege perioada, persoanele și numărul camerelor. Pentru două sau mai multe camere poți modifica repartizarea propusă. Prețurile în RON se calculează în WordPress, pentru fiecare cameră. Verifică varianta aleasă, solicitările, datele de contact și facturarea în rezumat.
+
+Trimiterea reală este oprită implicit. Salvarea cererii este locală. Administratorul activează separat trimiterea și confirmă fiecare cerere. Confirmarea poate crea o rezervare reală în PMS chiar cu landingul activ. Toate camerele se verifică din nou și se transmit împreună. Nu se execută plăți, calcul de avans, emailuri sau reîncercări automate.
 
 Istoricul persistă în tabele proprii; panoul include perioadele căutate frecvent. n8n poate citi incremental un API privat folosind un utilizator separat cu rolul **Aquarius rapoarte — numai citire** și parolă de aplicație WordPress prin HTTPS. Nu sunt exportate contacte, tokenuri sau vârstele copiilor. Toate evenimentele sunt marcate `is_test=true`; nu le confunda cu trafic comercial. Workflow-ul n8n și autentificarea pe hosting nu sunt configurate automat.
 

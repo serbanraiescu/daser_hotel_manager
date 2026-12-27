@@ -13,13 +13,20 @@ function aq_booking_current_revision(): string {
     if (!is_wp_error($inventory)) foreach (array_merge(array_column($inventory['types'], 'id'), array_keys($inventory['units'])) as $id) clean_post_cache($id);
     return hash('sha256', 'wordpress-pricing-v1|' . aq_channel_revision() . '|' . aq_booking_pricing_revision());
 }
-function aq_booking_fetch(array $stay) {
+function aq_booking_calendar(array $stay) {
     if (!current_user_can('manage_options')) return aq_booking_error('access');
     $calendar = aq_channel_request('get_calendar', ['checkin' => $stay['checkin'], 'checkout' => $stay['checkout']]);
     if (is_wp_error($calendar)) return $calendar;
     $calendar = aq_channel_calendar($calendar, $stay, false);
     if (is_wp_error($calendar)) return $calendar;
     if ($calendar['currency'] !== 'RON') return aq_booking_error('currency');
+    return $calendar;
+}
+
+function aq_booking_fetch(array $stay, ?array $calendar = null) {
+    if (!current_user_can('manage_options')) return aq_booking_error('access');
+    $calendar ??= aq_booking_calendar($stay);
+    if (is_wp_error($calendar)) return $calendar;
 
     $raw = aq_channel_request('get_avail', [
         'checkin' => $stay['checkin'], 'checkout' => $stay['checkout'],
@@ -131,9 +138,9 @@ function aq_booking_search(array $input) {
     $throttle = 'aq_booking_search_' . get_current_user_id();
     if (get_transient($throttle)) return aq_booking_error('busy');
     set_transient($throttle, 1, 3);
-    $stay = aq_channel_stay($input);
+    $stay = aq_booking_stay($input);
     $revision = aq_booking_current_revision();
-    $result = is_wp_error($stay) ? $stay : aq_booking_fetch($stay);
+    $result = is_wp_error($stay) ? $stay : (isset($stay['rooms']) ? aq_booking_group_fetch($stay) : aq_booking_fetch($stay));
     if (is_wp_error($result)) {
         $public = aq_channel_public_notice($result);
         $event = aq_booking_event('search', 'failed', is_wp_error($stay) ? [] : $stay, '', '', ['public_code' => $public['code'], 'offer_count' => 0]);
@@ -163,13 +170,8 @@ function aq_booking_create(array $input) {
     if (!aq_booking_uuid($ref) || !aq_booking_uuid($idem) || !is_string($key)) return aq_booking_error('expired');
     $quote = aq_booking_quote($ref); if (is_wp_error($quote)) return $quote;
     if (!isset($quote['offers'][$key])) return aq_booking_error('unavailable');
-    $contact = [];
-    foreach (['name' => 150, 'email' => 254, 'phone' => 25, 'city' => 150, 'street' => 250] as $field => $max) {
-        $value = $input[$field] ?? '';
-        if (!is_string($value) || mb_strlen($value) > $max) return aq_booking_error('contact');
-        $contact[$field] = sanitize_text_field($value);
-    }
-    if (mb_strlen($contact['name']) < 3 || !is_email($contact['email']) || !preg_match('/^\+?[0-9 ()-]{7,25}$/D', $contact['phone'])) return aq_booking_error('contact');
+    $contact = aq_booking_details($input, $quote['stay']);
+    if (is_wp_error($contact)) return $contact;
     $selected = ['stay' => $quote['stay'], 'revision' => $quote['revision'], 'expires_at' => $quote['expires_at'], 'currency' => $quote['currency'], 'offer_key' => $key, 'offer' => $quote['offers'][$key]];
     $hash = hash_hmac('sha256', wp_json_encode([$ref, $selected, $contact]), wp_salt('auth'));
     $table = aq_booking_table('requests');
@@ -197,12 +199,17 @@ function aq_booking_send(string $reference, bool $confirmed) {
         if ($row['attempted'] !== '0' || $row['status'] !== 'local_request') return aq_booking_error('attempted');
         $quote = json_decode($row['quote'], true);
         if (!is_array($quote) || ($quote['expires_at'] ?? 0) <= time() || !hash_equals(aq_booking_current_revision(), (string) ($quote['revision'] ?? ''))) return aq_booking_error('expired');
-        $validatedStay = aq_channel_stay(['checkin' => $quote['stay']['checkin'], 'checkout' => $quote['stay']['checkout'], 'adults' => (string) $quote['stay']['adults'], 'ages' => implode(',', $quote['stay']['ages'])]);
-        if (is_wp_error($validatedStay)) return aq_booking_error('expired');
-        $fresh = aq_booking_fetch($validatedStay);
+        $validatedStay = aq_booking_stay(aq_booking_stay_fields($quote['stay']));
+        if (is_wp_error($validatedStay) || isset($validatedStay['rooms']) !== isset($quote['offer']['rooms'])) return aq_booking_error('expired');
+        $group = isset($validatedStay['rooms']);
+        $fresh = $group ? aq_booking_group_fetch($validatedStay, $quote['offer']['rooms']) : aq_booking_fetch($validatedStay);
         if (is_wp_error($fresh)) return $fresh;
         $offer = $fresh['offers'][$quote['offer_key']] ?? null;
-        if (!$offer || $offer['pms_id'] !== $quote['offer']['pms_id'] || $offer['rate_id'] !== $quote['offer']['rate_id']) return aq_booking_error('unavailable');
+        if (!$offer) return aq_booking_error('unavailable');
+        if ($group) {
+            if (aq_booking_group_key($quote['offer']['rooms']) !== $quote['offer_key']) return aq_booking_error('unavailable');
+            if (array_column($offer['rooms'], 'price_cents') !== array_column($quote['offer']['rooms'], 'price_cents')) return aq_booking_error('price_changed');
+        } elseif ($offer['pms_id'] !== $quote['offer']['pms_id'] || $offer['rate_id'] !== $quote['offer']['rate_id']) return aq_booking_error('unavailable');
         if ($offer['price_cents'] !== $quote['offer']['price_cents'] || $fresh['currency'] !== $quote['currency']) return aq_booking_error('price_changed');
         if (!aq_booking_live_enabled()) return aq_booking_error('disabled');
         if (!hash_equals(aq_booking_current_revision(), $quote['revision'])) return aq_booking_error('expired');
@@ -237,7 +244,12 @@ function aq_booking_transport(string $reference) {
     global $wpdb;
     if ($wpdb->update(aq_booking_table('requests'), ['dispatch_claimed' => 1], ['reference' => $reference, 'actor_id' => get_current_user_id(), 'status' => 'sending', 'attempted' => 1, 'dispatch_claimed' => 0]) !== 1) return aq_booking_error('attempted');
     $offer = $quote['offer'];
-    $reservation = $contact + ['id' => $reference, 'checkin' => $quote['stay']['checkin'], 'checkout' => $quote['stay']['checkout'], 'rooms' => [['id' => $offer['pms_id'], 'rate_id' => $offer['rate_id'], 'price' => aq_pricing_decimal($offer['price_cents']), 'adults' => (string) $quote['stay']['adults'], 'children' => (string) count($quote['stay']['ages']), 'child_ages' => implode(',', $quote['stay']['ages']), 'produse_extra' => []]]];
+    $rooms = [];
+    foreach ($offer['rooms'] ?? [$offer + $quote['stay']] as $room) {
+        $rooms[] = ['id' => $room['pms_id'], 'rate_id' => $room['rate_id'], 'price' => aq_pricing_decimal($room['price_cents']),
+            'adults' => (string) $room['adults'], 'children' => (string) count($room['ages']), 'child_ages' => implode(',', $room['ages']), 'produse_extra' => []];
+    }
+    $reservation = aq_booking_pms_contact($contact) + ['id' => $reference, 'checkin' => $quote['stay']['checkin'], 'checkout' => $quote['stay']['checkout'], 'rooms' => $rooms];
     $endpoint = 'https://www.5stardesk.com/apih.php';
     $curl = static function ($handle, $args, $url) use ($endpoint): void { if ($url === $endpoint && function_exists('curl_setopt')) curl_setopt($handle, CURLOPT_CONNECTTIMEOUT, 3); };
     add_action('http_api_curl', $curl, 10, 3);

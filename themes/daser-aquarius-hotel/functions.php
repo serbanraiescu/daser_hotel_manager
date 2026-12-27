@@ -10,7 +10,7 @@ function aq_theme_html(string $html):string {
         $html = str_replace('href="' . esc_url(home_url('/#rezervare-engine')) . '"', 'href="' . esc_url(aq_booking_url()) . '"', $html);
     }
     // Booking is intentionally not wired to the old Laravel client or localhost.
-    $html=preg_replace('/<div class="aq-booking"[^>]*>[\s\S]*?<\/form>\s*<\/div>/', aq_theme_booking_entry(), $html);
+    $html=preg_replace_callback('/<div class="aq-booking"[^>]*>[\s\S]*?<\/form>\s*<\/div>/', static fn() => aq_theme_booking_entry(), $html);
     $html=aq_theme_replace_booking($html);
     $s=get_option('aq_general',[]);
     $logo=(int)get_theme_mod('custom_logo');
@@ -54,6 +54,11 @@ function aq_theme_booking_link(string $label): string {
     return '<a class="button" href="' . esc_url($url) . '">' . esc_html($available ? $label : 'Contact pentru rezervări') . '</a>';
 }
 function aq_theme_booking_entry(): string {
+    if (current_user_can('manage_options') && function_exists('aq_booking_search_form')) {
+        ob_start();
+        aq_booking_search_form([], true);
+        return '<div id="rezervare-engine">' . ob_get_clean() . '</div>';
+    }
     return '<div class="aq-wp-notice" id="rezervare-engine">' . aq_theme_booking_link('Verifică disponibilitatea') . '</div>';
 }
 function aq_theme_replace_booking(string $html):string {
@@ -64,6 +69,8 @@ function aq_theme_replace_booking(string $html):string {
 }
 
 add_action('wp_enqueue_scripts',function(){
+    wp_enqueue_style('aq-mobile-booking', get_theme_file_uri('mobile-booking.css'), [], filemtime(__DIR__ . '/mobile-booking.css'));
+    if (is_front_page() && current_user_can('manage_options') && function_exists('aq_booking_search_assets')) aq_booking_search_assets();
     // Block assets remain available on real block-editor content.
     if(is_front_page()||is_singular(['aq_room_type','aq_physical_room'])||(is_singular()&&get_post_meta(get_queried_object_id(),'_aq_imported_layout',true))){foreach(['wp-block-library','wp-block-library-theme','global-styles','classic-theme-styles'] as $handle)wp_dequeue_style($handle);}
 },100);

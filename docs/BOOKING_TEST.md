@@ -1,4 +1,4 @@
-# Rezervare autentificată și istoric — 1.8.0
+# Rezervare autentificată și istoric — 1.11.0
 
 ## Activare și testare pe hosting
 
@@ -6,14 +6,18 @@
 2. Deschide **Aquarius Hotel → Rezervări și istoric**. Prima accesare administrativă creează numai tabelele proprii `aq_booking_events` și `aq_booking_requests` în prefixul WordPress existent, fără a modifica inventarul, galeriile, prețurile sau datele anterioare. Instalarea și upgrade-ul nu șterg date.
 3. Configurează conexiunea pentru citire. În Channel manager → Categorii, alege pentru fiecare tip Aquarius categoria din calendarul 5starDesk și salvează. În Prețuri și reguli completează tarifele și perioada pentru test.
 4. Deschide **Rezervă acum** din tema WordPress sau **Deschide pagina de rezervare** din administrare. Din 1.9.0, pagina `/rezervare/` folosește antetul și subsolul temei. Pentru permalinkuri simple se folosește `/?aq_booking=1`. Adresa de previzualizare din versiunile anterioare redirecționează către pagina de rezervare. Accesul este limitat la administratori autentificați și pagina folosește no-cache/noindex. Landingul își aplică separat regulile pentru vizitatori.
-5. Alege perioada, adulții și vârstele copiilor. Căutarea execută `get_calendar` și `get_avail`, fără cache de oferte sau retry. O căutare nereușită poate opri fluxul după primul apel. Există limitare de trei secunde între căutările aceluiași administrator.
-6. Alege categoria de cameră și completează datele de contact. **Salvează cererea locală** nu execută `send_booking`, nu ține stoc și nu trimite emailuri. Contactul nu este pus în URL, în jurnal sau în export.
+5. Alege perioada, adulții, vârstele copiilor și numărul camerelor. Poți începe direct de pe pagina principală. Pe mobil, sub 650 px, butonul fix „Rezervă acum” revine la căutare sau deschide pagina de rezervare. Căutarea citește calendarul o dată și apelează `get_avail` pentru fiecare componență distinctă. Între căutările aceluiași administrator există o pauză de trei secunde.
+6. Alege oferta, solicitările, contactul și facturarea. Verifică rezumatul. **Salvează cererea locală** nu execută `send_booking`, nu ține stoc și nu trimite emailuri. Contactul și facturarea sunt criptate. Nu apar în URL, jurnal sau export.
 7. Dacă dorești o rezervare REALĂ de test, activează explicit trimiterea în administrare și confirmă avertismentul. Fiecare cerere are separat confirmarea de creare reală și butonul **Trimite în 5starDesk**. Agentul și testele automate nu activează această opțiune pe hosting și nu execută rezervări reale.
 8. Dezactivează trimiterea după test. Comutatorul nu anulează o cerere deja în curs. Anularea/ștergerea unei rezervări de test se verifică în PMS; nu există un endpoint de anulare inventat în acest modul.
 
 ## Tarife și eligibilitate
 
-Etapa este numai pentru test administrator, cu o cameră per cerere și componența pentru acea cameră. Nu împarte automat o familie în mai multe camere. Categoriile draft pot fi văzute numai în acest flux administrativ și sunt etichetate; nu sunt publicate.
+Administratorul poate verifica între 1 și 13 camere. Categoriile în lucru sunt etichetate și rămân nepublicate. Pentru o cameră se aplică validarea existentă a canalului. Pentru grupuri se acceptă până la 26 de adulți și 26 de copii de 0–17 ani, cu cel puțin un adult în fiecare cameră. Fiecare copil are o vârstă și o singură cameră. Repartizarea inițială se poate edita. Fără JavaScript, vârstele se introduc prin virgulă și repartizarea este automată.
+
+Se caută cel mult trei combinații pentru numărul de camere și repartizarea selectate, în limita unui buget de căutare. Prețul minim global nu este garantat. Sunt verificate capacitatea, numărul de camere fizice asociate și stocul comun al fiecărei categorii și al fiecărui ID PMS. Unitatea exactă este atribuită de recepție. Dacă nu există o combinație completă, modifică repartizarea sau perioada. Înainte de trimitere se verifică din nou componența, categoria, identificatorii, stocul și prețul fiecărei camere. O singură cerere conține întregul grup în `rooms`. Disponibilitatea reală și interpretarea de către 5starDesk a ID-urilor repetate trebuie confirmate la un test controlat.
+
+Serviciile active cu regim de acces configurat și pătuțurile solicitate se confirmă separat la recepție. Pentru pătuțuri se respectă numărul configurat și numărul copiilor. Datele de facturare, inclusiv denumirea și codul fiscal obligatorii pentru firme, observațiile și solicitările însoțesc trimiterea confirmată în câmpul `notes`. Nu se generează facturi sau costuri de servicii automat.
 
 Din 1.10.0, totalul cazării vine din **Prețuri și reguli** în WordPress. Tariful standard pe noapte trebuie să acopere fiecare noapte, cu ultima noapte în ziua dinainte de check-out. Se aplică regulile configurate de single, copii și adulți suplimentari. Pentru un adult cu copii, tariful standard include copilul cel mai mare, conform regulii existente a hotelului. Dacă o regulă este necesară, dar lipsește, oferta este blocată. Se folosesc bani întregi și șiruri zecimale. Modulul calculează cazarea și suplimentele de ocupare. Avansurile, plățile, taxele de achitat separat și produsele extra se gestionează distinct.
 
@@ -39,7 +43,7 @@ Endpointul este fix HTTPS, TLS verificat, fără redirecturi/retry, timeout 12 s
 
 ## Istoric și date private
 
-Evenimentele sunt adăugate persistent, cu ID numeric monoton, referință, dată UTC, perioadă solicitată, adulți/copii, tip și stare. Căutările cu oferte, fără oferte și erorile sunt separate. Confirmările locale/PMS și încercările oprite sunt distincte. Toate evenimentele acestei etape au `is_test=true`, chiar dacă un test poate crea o rezervare reală în PMS. Nu le interpreta ca cerere comercială reală a clienților.
+Evenimentele includ ID numeric monoton, referință, dată UTC, perioadă solicitată, adulți, copii, tip și stare. Numărul camerelor apare în istoric și în exportul n8n în `room_count` pentru evenimentele cu sejur. Pentru sejururile anterioare versiunii 1.11.0 se raportează o cameră. O căutare de grup se numără o singură dată. Căutările cu oferte, fără oferte și erorile sunt separate. Confirmările locale și cele PMS au stări distincte. Toate evenimentele acestei etape au `is_test=true`, chiar dacă un test poate crea o rezervare reală în PMS.
 
 Contactele cererilor sunt criptate separat cu OpenSSL AES-256-GCM, IV aleator și context dedicat, folosind cheia derivată existentă din salturile WordPress. Modificarea salturilor poate face contactele necitibile. Nu există fallback plaintext. Rapoartele nu exportă contacte, vârstele copiilor, actori WordPress, payloaduri brute, tokenuri sau linkuri de plată. Nu se colectează IP/user-agent. Nu există ștergere automată a istoricului; o politică de retenție/ștergere pentru etapa publică trebuie configurată separat.
 

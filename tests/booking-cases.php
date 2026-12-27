@@ -37,7 +37,7 @@ $bookingMock = static function ($pre, $args, $url) use (&$bookingMode, &$booking
         'id_camera' => 12387, 'id_rateplan' => 20001, 'nume_camera' => 'TÉST calendar deluxe',
         'nume_rateplan' => 'TEST plan fixture-read-token',
         'pret_camera' => $bookingMode === 'changed' ? '9999.99' : '1234.56',
-        'numar_camere' => $bookingMode === 'empty' ? 0 : 2,
+        'numar_camere' => $bookingMode === 'empty' ? 0 : ($bookingMode === 'last' ? 1 : 2),
         'ocupare_min' => 4, 'ocupare_max' => $bookingMode === 'occupancy' ? 1 : 2,
         'ocupare_max_total' => 4, 'ocupare_standard' => 2,
     ];
@@ -53,7 +53,7 @@ function aq_booking_test_search(array $stay) {
     return aq_booking_search($stay);
 }
 function aq_booking_test_request(array $search): array {
-    return ['search_ref' => $search['reference'], 'offer_key' => 'aq-room-01', 'idempotency_key' => wp_generate_uuid4(), 'name' => 'TEST Guest', 'email' => 'customer@example.invalid', 'phone' => '0000000000', 'city' => 'TEST City', 'street' => 'TEST Address'];
+    return ['search_ref' => $search['reference'], 'offer_key' => 'aq-room-01', 'idempotency_key' => wp_generate_uuid4(), 'name' => 'TEST Guest', 'email' => 'customer@example.invalid', 'phone' => '0000000000', 'city' => 'TEST City', 'street' => 'TEST Address', 'country' => 'România', 'billing_type' => 'person', 'reviewed' => '1'];
 }
 add_filter('pre_http_request', $bookingMock, 10, 3);
 try {
@@ -70,6 +70,17 @@ try {
     $form = aq_booking_test_request($search); $forged = $form; $forged['offer_key'] = 'aq-room-06:9999';
     aeq(is_wp_error(aq_booking_create($forged)), 'Unquoted offers cannot be selected');
     $forged = $form; $forged['email'] = 'invalid'; aeq(is_wp_error(aq_booking_create($forged)), 'Invalid contact cannot create a request');
+    foreach ([['reviewed' => '0'], ['billing_type' => 'company'], ['country' => ''], ['street' => ' '], ['services' => ['unknown']], ['cots' => '1'], ['phone' => '---------']] as $invalid) {
+        aeq(is_wp_error(aq_booking_create(array_replace($form, $invalid))), 'Invalid billing, requests, phone or missing review must prevent saving');
+    }
+    $company = aq_booking_details(array_replace($form, ['billing_type' => 'company', 'billing_name' => 'TEST Company', 'tax_id' => 'TEST123', 'notes' => 'TEST Notes']), $search['stay']);
+    $pmsDetails = aq_booking_pms_contact($company);
+    aeq(str_contains($pmsDetails['notes'], 'TEST Company') && str_contains($pmsDetails['notes'], 'TEST123') && str_contains($pmsDetails['notes'], 'TEST Notes') && !isset($pmsDetails['tax_id']), 'Company billing is sent only in the supported notes field');
+    $extras = aq_booking_services();
+    if ($extras) {
+        $extra = aq_booking_details($form + ['services' => [array_key_first($extras)]], $search['stay']);
+        aeq(str_contains(aq_booking_pms_contact($extra)['notes'], reset($extras)), 'Selected services are reception requests, unrelated to the accommodation price');
+    }
     $blockHistory = static function ($sql) { return str_starts_with($sql, 'INSERT INTO') && str_contains($sql, aq_booking_table('events')) ? 'UPDATE ' . aq_booking_table('events') . ' SET status=status WHERE id=0' : $sql; };
     add_filter('query', $blockHistory);
     aeq(is_wp_error(aq_booking_create($form)), 'Failed event persistence rolls back request creation');
@@ -113,6 +124,7 @@ try {
         aeq(is_wp_error(aq_booking_send($nextRef, true)) && aq_booking_request_row($nextRef)['status'] === $expected, 'Unknown or rejected PMS result has explicit non-final state: ' . $mode);
         $beforeCalls = count($bookingCalls); aeq(is_wp_error(aq_booking_send($nextRef, true)) && count($bookingCalls) === $beforeCalls, 'No automatic/manual retry of an attempted request: ' . $mode);
     }
+    require __DIR__ . '/booking-group-flow.php';
     $bookingMode = 'network'; aeq(is_wp_error(aq_booking_test_search($bookingStay)), 'Failed search returns public-safe error and records failure');
     $bookingMode = 'empty'; $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [] && aq_booking_event_row($emptySearch['reference'])['status'] === 'no_offers', 'No-stock searches retained for demand reporting');
     $bookingMode = 'occupancy'; $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [], 'PMS adult occupancy limits are enforced rather than displaying all observed offers');
@@ -140,6 +152,14 @@ try {
     update_option('aq_pricing', $noLocalPrice, false);
     $withoutRates = aq_booking_test_search($bookingStay);
     aeq($withoutRates['offer_count'] === 0 && $withoutRates['excluded'][0]['reason'] === 'aq_booking_rate_missing', 'Unconfigured periods or rates never fall back to PMS money');
+    ob_start(); aq_booking_excluded_html($withoutRates['excluded'], true); $rateNotice = ob_get_clean();
+    aeq(str_contains($rateNotice, 'Lipsește tariful acestei categorii'), 'Missing amount is distinct from a missing validity period');
+    $outsidePeriod = $bookingPricing;
+    $outsidePeriod['ends_on'] = $bookingToday->format('Y-m-d');
+    update_option('aq_pricing', $outsidePeriod, false);
+    $groupNoRates = aq_booking_test_search(array_replace($bookingStay, ['adults' => '4', 'preferred_rooms' => '2']));
+    ob_start(); aq_booking_excluded_html($groupNoRates['excluded'], true); $periodNotice = ob_get_clean();
+    aeq(!$groupNoRates['offers'] && str_contains($periodNotice, 'Perioada tarifului WordPress'), 'A group cannot be booked outside the rate period even with remaining stock');
     update_option('aq_pricing', $bookingPricing, false);
 
     $bookingMode = 'success'; update_post_meta($bookingType, '_aq_max_children', '0'); $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [], 'Configured local child capacity also enforced'); update_post_meta($bookingType, '_aq_max_children', '2');
@@ -189,11 +209,19 @@ try {
     update_option('permalink_structure', '/%postname%/');
     $themeBar = '<div data-booking-bar><div>Old form</div></div><p>TAIL</p>';
     $themeBooking = aq_theme_replace_booking($themeBar);
-    aeq(str_contains($themeBooking, '/rezervare/') && str_contains($themeBooking, '<p>TAIL</p>') && str_contains(aq_theme_booking_link('Rezervă'), '/rezervare/'), 'Homepage and room buttons point to the functional reservation page');
+    $fixtures = json_decode(file_get_contents($repo . '/plugins/aquarius-hotel/data/pages.json'), true);
+    $homepage = array_values(array_filter($fixtures, static fn($page) => $page['path'] === '/'))[0]['html'];
+    $homeSearch = aq_theme_html($homepage);
+    aeq(substr_count($homeSearch, 'id="aq-stay-search"') === 1 && !str_contains($homeSearch, 'data-booking-bar') && str_contains($homeSearch, 'name="preferred_rooms"'), 'Actual imported homepage renders one live room search');
+    aeq(str_contains($themeBooking, 'aq_booking_search') && str_contains($themeBooking, '<p>TAIL</p>') && str_contains(aq_theme_booking_link('Rezervă'), '/rezervare/'), 'Homepage posts the functional search and room buttons link to reservations');
     aeq(aq_booking_is_route('rezervare', []) && !aq_booking_is_route('rezervare/altceva', []) && !aq_booking_is_route('camere', []), 'Only the main reservations path uses the booking renderer');
     $themeHeader = aq_theme_html('<a href="/#rezervare-engine">Rezervă acum</a>');
     aeq(str_contains($themeHeader, '/rezervare/'), 'The theme header reservation button opens the native booking page');
     $wp->request = 'rezervare';
+    ob_start(); require $repo . '/themes/daser-aquarius-hotel/footer.php'; $testFooter = ob_get_clean();
+    aeq(str_contains($testFooter, 'href="#aq-stay-search"') && str_contains($testFooter, 'aq-mobile-booking'), 'Fixed reservation bar preserves the current search');
+    preg_match('/<nav class="aq-mobile-booking".*?<\/nav>/s', $testFooter, $mobileMarkup);
+    $testMobile = $mobileMarkup[0];
     $wp_query->is_404 = true;
     $_GET = [];
     aq_booking_route();
