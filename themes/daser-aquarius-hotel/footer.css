@@ -1,6 +1,15 @@
-.aq-payment-logos {margin-top: 24px}
+.aq-hotel-footer .footer-grid {gap: 28px}
+.aq-hotel-footer .footer-grid > * {min-width: 0}
+.aq-hotel-footer .footer-grid h2 {margin-bottom: 12px}
+.aq-hotel-footer address {font-style: normal}
+.aq-footer-contact, .aq-footer-company {font-size: 13px; overflow-wrap: anywhere}
+.aq-footer-company {margin-top: 16px}
+.aq-hotel-footer .aq-footer-identity h2 {font: 600 13px var(--sans); margin-bottom: 5px}
+.aq-hotel-footer a:not(.brand):hover {text-decoration: underline}
+@media (min-width: 1000px) {
+    .aq-hotel-footer .footer-grid {grid-template-columns: minmax(0, 1.25fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.05fr)}
+}
 .aq-payment-processor {padding: 8px 12px; box-sizing: content-box; background: #19333a; border-radius: 6px}
 .aq-payment-row {display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 10px 0 0; list-style: none}
 .aq-payment-row li {display: grid; place-items: center; gap: 5px; background: #fff; padding: 8px 12px; border: 1px solid #e6d9cd; border-radius: 6px; font-size: 12px}
 .aq-payment-row img {object-fit: contain}
-.footer .aq-wp-legal {width: auto}

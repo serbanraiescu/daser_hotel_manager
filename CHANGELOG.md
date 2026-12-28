@@ -1,3 +1,7 @@
+# Aquarius 1.14.1 — Footer reorganizat
+
+- Contactul și datele firmei apar sub logoul Aquarius. Linkurile utile au o coloană proprie, iar metodele de plată ocupă locul rubricii Noutăți & Oferte.
+
 # Aquarius 1.14.0 — Metode de plată și linkuri în footer
 
 - În Informații hotel → General se pot afișa sau ascunde metodele de plată și se pot adăuga, edita ori elimina opțiuni proprii.
