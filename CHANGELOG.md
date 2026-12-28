@@ -1,3 +1,7 @@
+# Aquarius 1.14.3 — Linkuri în footer
+
+- Footerul folosește un singur link pentru zona SPA și piscine.
+
 # Aquarius 1.14.2 — Credit în footer
 
 - Creditul Daser Design Studio apare în dreapta copyrightului și trimite către daserdesign.ro.
