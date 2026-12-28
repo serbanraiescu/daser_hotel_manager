@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
     try {
         for (const width of [1440, 768, 390]) {
             await page.setViewportSize({ width, height: 1000 });
-            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel', 'channel-error', 'channel-rejected', 'booking', 'booking-group', 'booking-cribs', 'booking-home', 'booking-admin']) {
+            for (const file of ['hotel-info', 'hotel-item', 'category', 'room', 'pricing', 'channel', 'channel-error', 'channel-rejected', 'booking', 'booking-group', 'booking-home', 'booking-admin']) {
                 await page.goto('http://127.0.0.1:4340/' + file + '.html');
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, file + ' horizontal overflow at ' + width);
                 if (file.startsWith('hotel-')) {
@@ -154,30 +154,17 @@ const assert = require('node:assert/strict');
                             assert.equal(await reviewTotal(), total);
                             assert((await review.innerText()).includes('<TEST> camere apropiate'));
                             if (group) assert((await review.innerText()).includes('TEST123'));
-                            assert(await full.isVisible() && await full.isEnabled());
-                            assert.equal(await full.isChecked(), false);
+                            assert(await full.isVisible());
+                            assert.equal(await full.isEnabled(), false);
                             assert.equal(await paymentField(), null);
                             assert.match(await choice.innerText(), /avans/i);
-                            await reviewed.check();
-                            await full.check();
-                            assert.equal(await reviewed.isChecked(), false);
-                            assert.equal(await checkout.evaluate(el => el.closest('form').checkValidity()), false);
-                            assert.equal(await paymentField(), '1');
-                            assert((await choice.innerText()).includes(total));
-                            assert.equal(await reviewTotal(), total);
-                            await reviewed.check();
-                            await full.uncheck();
-                            assert.equal(await reviewed.isChecked(), false);
-                            assert.equal(await paymentField(), null);
-                            assert.match(await choice.innerText(), /avans/i);
-                            // Exercise both submitted choices without allowing any outgoing request.
-                            if (group) await full.check();
+                            await checkout.locator('[name="confirm_real"]').check();
                             await reviewed.check();
                             await checkout.locator('[data-prev]').click();
                             assert.equal(await checkout.locator('[name="name"]').inputValue(), 'TEST Guest');
                             await next.click();
                             assert.equal(await reviewTotal(), total);
-                            assert.equal(await paymentField(), group ? '1' : null);
+                            assert.equal(await paymentField(), null);
                             assert.equal(await reviewed.isChecked(), false);
                             assert.equal(await checkout.evaluate(el => el.closest('form').checkValidity()), false);
                             await reviewed.check();
@@ -190,7 +177,7 @@ const assert = require('node:assert/strict');
                             assert.equal(await checkout.getAttribute('data-accepted'), 'true');
                             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
                             if (!group) assert((await page.locator('body').innerText()).includes('Confirmată în 5starDesk'));
-                            assert.equal(await page.locator('[name="confirm_real"]').count(), cribs ? 1 : 0);
+                            assert.equal(await page.locator('[name="confirm_real"]').count(), 1);
                             if (cribs) {
                                 assert((await review.innerText()).includes('50.20 RON'));
                                 const send = page.locator('#cerere form');

@@ -1,6 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 require_once __DIR__ . '/booking-store.php';
+require_once __DIR__ . '/booking-terms.php';
 require_once __DIR__ . '/booking-payment-link.php';
 require_once __DIR__ . '/booking-payment.php';
 require_once __DIR__ . '/booking-cribs.php';

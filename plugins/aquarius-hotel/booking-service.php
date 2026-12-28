@@ -182,6 +182,7 @@ function aq_booking_create(array $input) {
     $payment = aq_booking_payment_breakdown($quote['stay'], $selected['offer'], $choice === '1' ? 'full' : 'deposit', $contact['cots'], $existing['reference'] ?? '');
     if (is_wp_error($payment)) return $payment;
     $selected['payment'] = $payment;
+    if (isset($input['terms_revision'])) $selected['terms'] = aq_booking_terms();
     $hash = hash_hmac('sha256', wp_json_encode([$ref, $selected, $contact]), wp_salt('auth'));
     if ($existing) return hash_equals($existing['request_hash'], $hash) ? $existing['reference'] : aq_booking_error('conflict');
     $cipher = aq_booking_contact_cipher($contact); if (is_wp_error($cipher)) return $cipher;
@@ -261,9 +262,7 @@ function aq_booking_transport(string $reference) {
         $price = aq_pricing_decimal($line['price_cents']);
         $item = ['id' => $room['pms_id'], 'rate_id' => $room['rate_id'], 'price' => $price,
             'adults' => (string) $room['adults'], 'children' => (string) count($room['ages']), 'child_ages' => implode(',', $room['ages']), 'produse_extra' => []];
-        // The account's default advance is kept untouched. This optional fixed amount
-        // is an administrator-confirmed experiment, not evidence of an issued invoice.
-        if ($quote['payment']['payment_choice'] === 'full') $item['procent_plata'] = $price . 'RON';
+        // The provider generates the advance using its configured rule.
         if ($line['crib_count']) $cribNotes[] = 'Camera ' . ($i + 1) . ' · pătuț bebeluș × ' . $line['crib_count'] . ' · ' . aq_pricing_decimal($line['crib_cents']) . ' RON inclus în prețul camerei';
         $rooms[] = $item;
     }

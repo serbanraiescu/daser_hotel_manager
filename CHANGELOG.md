@@ -1,3 +1,10 @@
+# Aquarius 1.13.0 — Rezervare directă și tarif pe noapte
+
+- Ofertele afișează media pe noapte, numărul nopților și totalul. Pentru grupuri, media acoperă întregul grup.
+- Ultimul pas trimite rezervarea direct și deschide plata după confirmarea PMS. Persistența și prevenirea duplicatelor rămân interne.
+- Confirmarea datelor include linkul către politicile de rezervare și anulare. Pagina se creează ca schiță și trebuie completată de hotel înainte de publicare. Revizia acceptată se păstrează în cerere.
+- Plata integrală este dezactivată deoarece testul real a generat numai prima noapte. Avansul continuă să fie gestionat în 5starDesk.
+
 # Aquarius 1.12.0 — Plată online și pătuț bebeluș
 
 - Opțiune de solicitare a plății integrale, cu confirmare administrativă pentru testul parametrului experimental 5starDesk. Avansul existent rămâne implicit.

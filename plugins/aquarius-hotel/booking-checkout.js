@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
         row('Cazare', money(lodging));
         if (Number(value('cots')) > 0) row('Pătuț bebeluș × ' + value('cots'), money(cribs));
         row('Total sejur', money(total));
-        full.disabled = total === 0n;
+        full.disabled = true;
         if (full.disabled) full.checked = false;
         paymentChoice();
         row('Contact', ['name', 'email', 'phone'].map(value).join(' · '));

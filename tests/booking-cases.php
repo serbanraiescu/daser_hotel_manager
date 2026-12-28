@@ -1,6 +1,7 @@
 <?php
 if (DB_NAME !== 'aquarius_laravel_test' || DB_USER !== 'aquarius_test' || $wpdb->prefix !== 'aq_editor_test_') throw new RuntimeException('Invalid booking fixture');
 aq_booking_install();
+aq_booking_terms_install();
 aeq(get_option('aq_booking_schema') === '2' && get_role('aq_booking_reporter')->has_cap('aq_read_booking_reports'), 'Booking tables and least-privilege reporting role installed without touching existing content');
 require __DIR__ . '/booking-crib-cases.php';
 require __DIR__ . '/booking-payment-link-cases.php';
@@ -128,7 +129,7 @@ try {
         $beforeCalls = count($bookingCalls); aeq(is_wp_error(aq_booking_send($nextRef, true)) && count($bookingCalls) === $beforeCalls, 'No automatic/manual retry of an attempted request: ' . $mode);
     }
     require __DIR__ . '/booking-group-flow.php';
-    require __DIR__ . '/booking-payment-flow.php';
+    require __DIR__ . '/booking-direct-cases.php';
     $bookingMode = 'network'; aeq(is_wp_error(aq_booking_test_search($bookingStay)), 'Failed search returns public-safe error and records failure');
     $bookingMode = 'empty'; $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [] && aq_booking_event_row($emptySearch['reference'])['status'] === 'no_offers', 'No-stock searches retained for demand reporting');
     $bookingMode = 'occupancy'; $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [], 'PMS adult occupancy limits are enforced rather than displaying all observed offers');
@@ -198,7 +199,7 @@ try {
     $search = aq_booking_test_search($bookingStay);
     $_GET = ['aq_booking_preview' => '1', 'search' => $search['reference'], 'request' => $requestRef];
     ob_start(); aq_booking_page_html(); $bookingHtml = ob_get_clean();
-    aeq(str_contains($bookingHtml, '734.99 RON') && str_contains($bookingHtml, 'Salvează cererea locală') && !str_contains($bookingHtml, 'fixture-read-token') && !str_contains($bookingHtml, 'customer@example.invalid'), 'Website preview shows real quote data but never keys or stored contacts');
+    aeq(str_contains($bookingHtml, '734.99 RON') && str_contains($bookingHtml, 'Rezervă acum') && !str_contains($bookingHtml, 'fixture-read-token') && !str_contains($bookingHtml, 'customer@example.invalid'), 'Website preview shows real quote data but never keys or stored contacts');
     aeq(aq_booking_save_settings(['revision' => aq_booking_settings_revision(), 'enabled' => '0']) === true && !aq_booking_live_enabled(), 'Administrator can disable sends without enable acknowledgment');
     $pending = aq_booking_create(aq_booking_test_request($search));
     $_GET = ['aq_booking_preview' => '1', 'request' => $pending]; ob_start(); aq_booking_page_html(); $disabledHtml = ob_get_clean();

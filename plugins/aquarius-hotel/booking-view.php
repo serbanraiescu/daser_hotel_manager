@@ -180,11 +180,22 @@ function aq_booking_admin_page(): void {
     echo '</tbody></table></div></section><section><h2>Rapoarte n8n — numai citire</h2><p>Endpoint: <code>' . esc_html(rest_url('aquarius/v1/booking-history')) . '</code></p><p>Folosește un utilizator separat cu rolul „Aquarius rapoarte — numai citire” și o parolă de aplicație WordPress prin HTTPS. Paginare: <code>after_id=0&amp;limit=100</code>; salvează <code>next_after_id</code> numai după procesarea paginii. Sunt disponibile filtrele UTC <code>from</code>, <code>to</code> și <code>is_test</code>. Exportul nu include contactele, vârstele copiilor, cheile sau răspunsurile brute. Fluxul n8n nu este configurat automat.</p></section></div>';
 }
 add_action('admin_menu', static function (): void { add_submenu_page('aquarius-hotel', 'Rezervări și istoric', 'Rezervări și istoric', 'manage_options', 'aq-bookings', 'aq_booking_admin_page'); }, 20);
-foreach (['search', 'create', 'send', 'payment', 'settings'] as $operation) add_action('admin_post_aq_booking_' . $operation, static function () use ($operation): void {
+foreach (['search', 'submit', 'create', 'send', 'payment', 'settings'] as $operation) add_action('admin_post_aq_booking_' . $operation, static function () use ($operation): void {
     if (!current_user_can('manage_options')) wp_die('Acces interzis.', '', ['response' => 403]);
     check_admin_referer('aq_booking_' . $operation, 'aq_booking_nonce');
     $input = wp_unslash($_POST); $args = [];
     if ($operation === 'search') { $result = aq_booking_search($input); if (!is_wp_error($result)) $args['aq_search_ref'] = $result['reference']; }
+    elseif ($operation === 'submit') {
+        $result = aq_booking_submit($input);
+        if (!is_wp_error($result)) {
+            $args['request'] = $result;
+            aq_booking_redirect_payment($result);
+        } else {
+            $ref = $result->get_error_data()['reference'] ?? '';
+            if (aq_booking_uuid($ref)) $args['request'] = $ref;
+            elseif (aq_booking_uuid($input['search_ref'] ?? null)) $args['aq_search_ref'] = $input['search_ref'];
+        }
+    }
     elseif ($operation === 'create') {
         $result = aq_booking_create($input);
         if (!is_wp_error($result)) $args['request'] = $result;
@@ -210,6 +221,7 @@ foreach (['search', 'create', 'send', 'payment', 'settings'] as $operation) add_
             : sprintf('Oferte primite de la 5starDesk: %d. Oferte selectabile: %d.', $result['observed_count'], $result['offer_count']),
         'create' => 'Cererea locală a fost salvată.',
         'send' => '5starDesk a confirmat crearea rezervării.',
+        'submit' => '5starDesk a confirmat crearea rezervării.',
         default => 'Setarea de trimitere a fost salvată.',
     };
     $notice = isset($args['aq_search_ref']) ? ['message' => $message, 'search_ref' => $args['aq_search_ref']] : $message;

@@ -3,6 +3,7 @@ defined('ABSPATH') || exit;
 
 // Only the WordPress quote determines amounts. The external checkout decides the actual charge.
 function aq_booking_payment_breakdown(array $stay, array $offer, string $choice, int $count, string $exclude = '') {
+    if ($choice === 'full') return new WP_Error('aq_booking_full', 'Plata integrală nu este disponibilă momentan. 5starDesk generează avansul primei nopți.');
     if (!in_array($choice, ['deposit', 'full'], true)) return aq_booking_error('confirm');
     $option = $count ? (aq_booking_crib_options($stay, $exclude)[$count] ?? null) : null;
     if ($count && !$option) return new WP_Error('aq_booking_crib', 'Pătuțul de bebeluș nu mai este disponibil pentru întregul sejur. Reia căutarea.');
@@ -25,6 +26,7 @@ function aq_booking_payment_event(array $quote): array {
 
 function aq_booking_payment_confirmations(array $quote, array $input) {
     if (empty($quote['payment'])) return aq_booking_error('expired');
+    if ($quote['payment']['payment_choice'] === 'full') return new WP_Error('aq_booking_full', 'Solicitarea de plată integrală nu este disponibilă. Reia căutarea cu plata avansului.');
     if ($quote['payment']['payment_choice'] === 'full' && ($input['confirm_full'] ?? '') !== '1') {
         return new WP_Error('aq_booking_full', 'Confirmă testul de plată integrală și verifică suma afișată înainte de a plăti.');
     }

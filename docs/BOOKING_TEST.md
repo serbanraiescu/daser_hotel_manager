@@ -1,4 +1,13 @@
-# Rezervare autentificată și istoric — 1.12.0
+# Rezervare autentificată și istoric — 1.13.0
+
+## Modificări curente
+
+Din 1.13.0, ultimul pas „Rezervă acum” persistă intern cererea și execută trimiterea confirmată fără un ecran intermediar de salvare. Confirmarea administrativă de rezervare reală se află în rezumat, împreună cu acceptarea politicilor. Pătuțurile solicitate necesită în continuare confirmarea recepției. Comutatorul de trimitere trebuie să fie activ.
+
+Pagina „Termeni și condiții de rezervare și anulare” se creează ca schiță la accesarea administrării după update. Textul este o structură de completat. Administratorul poate consulta previzualizarea din formular. Hotelul trebuie să completeze și să publice documentul înainte de lansare. Acceptarea din test înregistrează identificatorul și revizia schiței.
+
+Plata integrală este dezactivată în formular și pe server. Testul real a arătat avansul primei nopți în locul totalului solicitat. Secțiunile istorice despre experimentul integral de mai jos descriu 1.12.0 și nu se mai aplică trimiterilor noi. Suportul trebuie confirmat de 5starDesk înainte de reactivare.
+
 
 ## Activare și testare pe hosting
 

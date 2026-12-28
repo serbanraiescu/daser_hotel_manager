@@ -100,7 +100,8 @@ function aq_booking_checkout_form(string $searchRef, array $quote): void {
     $types = aq_pricing_types();
     $dates = implode(' – ', array_map(static fn($date) => (new DateTimeImmutable($date))->format('d.m.Y'), [$stay['checkin'], $stay['checkout']]));
     $summary = $dates . ' · ' . aq_booking_party_text($stay);
-    aq_booking_form_start('create');
+    $terms = aq_booking_terms();
+    aq_booking_form_start('submit');
     ?>
     <input type="hidden" name="search_ref" value="<?php echo esc_attr($searchRef); ?>">
     <input type="hidden" name="idempotency_key" value="<?php echo esc_attr(wp_generate_uuid4()); ?>">
@@ -123,6 +124,7 @@ function aq_booking_checkout_form(string $searchRef, array $quote): void {
                         <strong><?php echo esc_html($offer['name'] . ($offer['is_draft'] ? ' [draft]' : '')); ?></strong>
                     </span>
                     <?php aq_booking_room_lines($offer); ?>
+                    <span><?php echo esc_html(aq_booking_nightly($offer['price_cents'], $stay)); ?><?php if ($group) echo ' · întregul grup'; ?></span>
                     <span class="aq-offer-total">Total cazare <strong><?php echo esc_html(aq_pricing_decimal($offer['price_cents']) . ' ' . $quote['currency']); ?></strong></span>
                 </label>
             <?php endforeach; ?>
@@ -163,19 +165,27 @@ function aq_booking_checkout_form(string $searchRef, array $quote): void {
         <fieldset data-step>
             <legend>Verifică rezervarea</legend>
             <div data-aq-review></div>
-            <noscript><p>După salvare vei vedea totalul calculat înainte de a confirma rezervarea.</p></noscript>
+            <noscript><style>[data-save]{display:none!important}</style><p>Activează JavaScript pentru a verifica rezumatul și totalul înainte de trimitere.</p></noscript>
             <div class="aq-payment-box">
-                <label class="aq-check"><input type="checkbox" name="pay_full" value="1"> <strong>Vreau să achit integral sejurul</strong></label>
+                <label class="aq-check"><input type="checkbox" name="pay_full" value="1" disabled> <strong>Plată integrală — momentan indisponibilă</strong></label>
                 <p>Totalul acoperă cazarea și pătuțurile selectate. Serviciile solicitate și eventualele taxe de achitat la hotel se verifică separat cu recepția.</p>
                 <p data-payment-choice aria-live="polite">Implicit, 5starDesk generează proforma pentru avans. Dacă alegi plata integrală, verifică suma pe pagina de plată înainte de a continua.</p>
             </div>
-            <p>Salvează cererea pentru verificarea finală. Butonul „Rezervă acum” de la confirmare deschide pagina de plată dacă 5starDesk emite un link valid.</p>
-            <label class="aq-check"><input type="checkbox" name="reviewed" value="1" required> <span>Am verificat camerele, oaspeții, tarifele și datele de facturare.</span></label>
+            <p>„Rezervă acum” trimite rezervarea și deschide pagina de plată a avansului când 5starDesk returnează linkul.</p>
+            <?php if ($terms) : ?>
+            <input type="hidden" name="terms_revision" value="<?php echo esc_attr($terms['revision']); ?>">
+            <label class="aq-check"><input type="checkbox" name="reviewed" value="1" required> <span>Am verificat camerele, oaspeții, tarifele și datele de facturare și sunt de acord cu <a href="<?php echo esc_url($terms['url']); ?>" target="_blank" rel="noopener">politicile de rezervare și anulare</a>.</span></label>
+            <?php if ($terms['draft']) echo '<p>Test administrator · politicile sunt în pregătire. Consultă schița înainte de test. Documentul trebuie completat și publicat înainte de lansare.</p>'; ?>
+            <?php endif; ?>
+            <label class="aq-check"><input type="checkbox" name="confirm_real" value="1" required>Confirm trimiterea acestei rezervări reale de test în 5starDesk.</label>
+            <?php if (count($cribOptions) > 1) : ?>
+            <label class="aq-check"><input type="checkbox" name="confirm_crib" value="1">Am verificat cu recepția disponibilitatea pătuțurilor, inclusiv în celelalte canale (obligatoriu dacă solicit pătuț).</label>
+            <?php endif; ?>
         </fieldset>
         <div class="aq-checkout-actions">
             <button type="button" data-prev hidden>Înapoi</button>
             <button type="button" data-next hidden>Continuă</button>
-            <button type="submit" data-save>Salvează cererea locală</button>
+            <button type="submit" data-save<?php if (!$terms || !aq_booking_live_enabled()) echo ' disabled'; ?>>Rezervă acum</button>
         </div>
     </div>
     </form>
