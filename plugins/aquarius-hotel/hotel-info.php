@@ -3,11 +3,35 @@ defined('ABSPATH') || exit;
 function aq_info_tabs(): array { return ['general' => 'General', 'facilities' => 'Facilități', 'services' => 'Servicii', 'spa' => 'SPA & Piscină', 'restaurant' => 'Restaurant', 'fitness' => 'Fitness', 'policies' => 'Politici', 'icons' => 'Bibliotecă iconițe']; }
 function aq_info_item_tab(string $category): string { return in_array($category, ['room', 'hotel'], true) ? 'facilities' : $category; }
 function aq_info_url(string $tab = 'general', string $item = ''): string { return add_query_arg(array_filter(['page' => 'aq-hotel-info', 'tab' => $tab, 'item' => $item]), admin_url('admin.php')); }
-function aq_info_revision(): string { return hash('sha256', wp_json_encode([get_option('aq_general', []), get_option('aq_hotel_info', []), aq_catalog_records(), get_option('aq_custom_icons', [])])); }
+function aq_info_revision(): string { return hash('sha256', wp_json_encode([get_option('aq_general', []), get_option('aq_hotel_info', []), aq_info_payment_settings(), aq_catalog_records(), get_option('aq_custom_icons', [])])); }
 function aq_info_favorites(): array {
     $value = get_user_meta(get_current_user_id(), '_aq_icon_favorites', true);
     return is_array($value) ? array_values(array_filter($value, static fn($id) => is_string($id) && isset(aq_icon_library()[$id]))) : [];
 }
+function aq_info_payments_catalog(): array {
+    return ['visa'=>'Visa','mastercard'=>'Mastercard','amex'=>'American Express','euplatesc'=>'EuPlătesc',
+        'edenred'=>'Edenred Vacanță','pluxee'=>'Pluxee Turist','up'=>'Up România Vacanță','bank_transfer'=>'Transfer bancar','cash'=>'Numerar'];
+}
+function aq_info_payment_settings(): array {
+    $value = get_option('aq_payment_methods', []);
+    return is_array($value) ? $value : [];
+}
+add_action('admin_init', static function (): void {
+    if (!current_user_can('manage_options') || get_option('aq_footer_drafts_ready')) return;
+    $pages = [
+        'faq' => ['Întrebări frecvente', '<p>De completat cu informațiile confirmate de recepție despre sosire, plecare, parcare, copii, facilități și plată.</p>'],
+    ];
+    if (!(int) get_option('wp_page_for_privacy_policy')) {
+        $pages['confidentialitate-cookies'] = ['Confidențialitate și cookies', '<p>Schiță pentru completare înainte de publicare.</p><h2>Date personale</h2><p>Documentează operatorul, datele colectate, scopurile, temeiurile, păstrarea datelor, destinatarii și exercitarea drepturilor.</p><h2>Cookie-uri</h2><p>Inventariază cookie-urile și serviciile folosite efectiv, scopul, durata și modul de gestionare a preferințelor.</p>'];
+    }
+    foreach ($pages as $slug => [$title, $content]) {
+        if (get_page_by_path($slug)) continue;
+        $id = wp_insert_post(['post_type' => 'page', 'post_status' => 'draft', 'post_name' => $slug,
+            'post_title' => $title, 'post_content' => $content], true);
+        if (is_wp_error($id) || !$id) return;
+    }
+    update_option('aq_footer_drafts_ready', 1, false);
+});
 add_action('admin_menu', static function (): void {
     add_submenu_page('', 'Informații hotel', 'Informații hotel', 'manage_options', 'aquarius-settings', 'aq_info_page');
 });
@@ -21,6 +45,30 @@ function aq_info_validate(array $request) {
     if (!is_string($request['aq_info_revision'] ?? null) || !hash_equals(aq_info_revision(), $request['aq_info_revision'])) return new WP_Error('aq_info_conflict', 'Datele au fost modificate între timp. Reîncarcă pagina înainte de salvare.');
     $general = (array) get_option('aq_general', []);
     if (!is_array($request['general'] ?? null) || !is_array($request['sections'] ?? null)) return new WP_Error('aq_info', 'Formular incomplet.');
+    $catalog = aq_info_payments_catalog();
+    $paymentMethods = aq_info_payment_settings();
+    if (($request['payment_settings_present'] ?? '') === '1') {
+        $selection = $request['payment_methods'] ?? [];
+        $custom = $request['payment_custom'] ?? [];
+        $new = $request['payment_custom_label'] ?? '';
+        if (!is_array($selection) || count($selection) > count($catalog) ||
+            !is_array($custom) || !is_string($new)) return new WP_Error('aq_info_payments', 'Metode de plată invalide.');
+        foreach ($selection as $id) if (!is_string($id) || !isset($catalog[$id])) return new WP_Error('aq_info_payments', 'Metodă necunoscută.');
+        $methods = array_intersect_key($catalog, array_fill_keys($selection, true));
+        foreach ($paymentMethods as $id => $method) {
+            if (!is_array($method) || !str_starts_with((string) $id, 'custom_')) continue;
+            $name = $custom[$id]['label'] ?? $method['label'];
+            if (!is_string($name) || strlen($name) > 160) return new WP_Error('aq_info_payments', 'Nume de metodă invalid.');
+            $name = sanitize_text_field($name);
+            if ($name !== '') $methods[$id] = ['label' => $name, 'active' => ($custom[$id]['active'] ?? '') === '1'];
+        }
+        $new = sanitize_text_field($new);
+        if ($new !== '') {
+            if (strlen($new) > 160 || count($methods) >= 40) return new WP_Error('aq_info_payments', 'Numele este prea lung sau ai ajuns la limita metodelor.');
+            $methods['custom_' . substr(hash('sha256', strtolower($new)), 0, 12)] = ['label' => $new, 'active' => true];
+        }
+        $paymentMethods = $methods;
+    }
     foreach (aq_setting_fields() as $key => $label) {
         $value = $request['general'][$key] ?? ($general[$key] ?? '');
         if (!is_scalar($value)) return new WP_Error('aq_info', 'Valoare invalidă: ' . $label);
@@ -58,7 +106,7 @@ function aq_info_validate(array $request) {
     $favorites = json_decode($favorites, true);
     if (!is_array($favorites) || count($favorites) > 500) return new WP_Error('aq_info', 'Favorite invalide.');
     foreach ($favorites as $icon) if (!is_string($icon) || !isset(aq_icon_library()[$icon])) return new WP_Error('aq_info', 'Iconiță favorită necunoscută.');
-    return compact('general', 'sections', 'item', 'itemId', 'favorites');
+    return compact('general', 'sections', 'item', 'itemId', 'favorites', 'paymentMethods');
 }
 function aq_info_save(array $request, ?array $upload = null) {
     $data = aq_info_validate($request);
@@ -81,11 +129,12 @@ function aq_info_save(array $request, ?array $upload = null) {
         if (!hash_equals(aq_info_revision(), $request['aq_info_revision'])) throw new RuntimeException('Conflict');
         update_option('aq_general', $data['general'], false);
         update_option('aq_hotel_info', $data['sections'], false);
+        update_option('aq_payment_methods', $data['paymentMethods'], false);
         if ($data['item']) { $stored = aq_catalog_store($data['item'], $data['itemId']); if (is_wp_error($stored)) throw new RuntimeException('Item save failed'); }
         if ($custom) { $icons = (array) get_option('aq_custom_icons', []); $icons['custom-' . wp_generate_uuid4()] = $custom; update_option('aq_custom_icons', $icons, false); if (get_option('aq_custom_icons') !== $icons) throw new RuntimeException('Icon storage failed'); }
         $favorites = array_values(array_unique($data['favorites']));
         update_user_meta(get_current_user_id(), '_aq_icon_favorites', $favorites);
-        if ($wpdb->last_error || get_option('aq_general') !== $data['general'] || get_option('aq_hotel_info') !== $data['sections'] || get_user_meta(get_current_user_id(), '_aq_icon_favorites', true) !== $favorites) throw new RuntimeException('Storage failed');
+        if ($wpdb->last_error || get_option('aq_general') !== $data['general'] || get_option('aq_hotel_info') !== $data['sections'] || get_option('aq_payment_methods') !== $data['paymentMethods'] || get_user_meta(get_current_user_id(), '_aq_icon_favorites', true) !== $favorites) throw new RuntimeException('Storage failed');
         $wpdb->query('COMMIT');
         aq_cache_invalidate();
         return $data['item']['uid'] ?? '';
@@ -184,6 +233,7 @@ function aq_info_page(): void {
     $general = array_replace((array) get_option('aq_general', []), is_array($recovery['general'] ?? null) ? $recovery['general'] : []);
     $sections = array_replace((array) get_option('aq_hotel_info', []), is_array($recovery['sections'] ?? null) ? $recovery['sections'] : []);
     $favorites = $recovery['favorites'] ?? aq_info_favorites();
+    $paymentMethods = aq_info_payment_settings();
     $item = $items[$uid] ?? ['category' => $tab === 'facilities' ? 'room' : (isset(aq_catalog_categories()[$tab]) ? $tab : 'room'), 'mode' => 'unconfirmed', 'active' => false, 'room_selectable' => $tab !== 'policies', 'all_rooms' => false, 'icon' => ''];
     if ($uid && is_array($recovery['catalog_item'] ?? null)) $item = array_replace($item, $recovery['catalog_item']);
     echo '<div class="wrap aq-info"><header class="aq-info-heading"><div><p>Aquarius Hotel</p><h1>Informații hotel</h1><p>Un singur catalog pentru hotel, camere și paginile publice.</p></div><button type="submit" form="aq-hotel-info-form" class="button button-primary">Salvează toate modificările</button></header>';
@@ -206,6 +256,17 @@ function aq_info_page(): void {
                 } else aq_info_input('general[' . $field . ']', $fieldLabel, $general[$field] ?? '', $field === 'email' ? 'email' : 'text');
             }
             echo '</div><p class="aq-info-help">Datele generale folosesc aceeași sursă ca footerul și pagina Contact. Datele fiscale nu sunt incluse în exportul public al catalogului.</p>';
+            echo '<hr><h3>Metode de plată acceptate</h3><p class="aq-info-help">Selectează numai metodele pe care hotelul le poate încasa. Doar opțiunile active apar în footer.</p><div class="aq-info-payments">';
+            echo '<input type="hidden" name="payment_settings_present" value="1"><div class="aq-info-checks">';
+            foreach (aq_info_payments_catalog() as $id => $paymentLabel) echo '<label><input type="checkbox" name="payment_methods[]" value="' . esc_attr($id) . '" ' . checked(isset($paymentMethods[$id]), true, false) . '> ' . esc_html($paymentLabel) . '</label>';
+            echo '</div>';
+            foreach ($paymentMethods as $id => $method) {
+                if (!str_starts_with((string) $id, 'custom_') || !is_array($method)) continue;
+                $field = 'payment_custom[' . $id . ']';
+                aq_info_input($field . '[label]', 'Denumire metodă proprie (lasă gol pentru eliminare)', $method['label'] ?? '');
+                echo '<label><input type="checkbox" name="' . esc_attr($field . '[active]') . '" value="1" ' . checked(!empty($method['active']), true, false) . '> Afișează ' . esc_html($method['label'] ?? '') . '</label>';
+            }
+            echo '<label><span>Metodă nouă</span><input type="text" name="payment_custom_label" maxlength="80" placeholder="Ex. Plata în rate"></label></div>';
         } elseif ($key === 'icons') {
             aq_info_icon_grid();
             echo '<section class="aq-item-editor"><h3>Iconiță proprie SVG</h3><p class="aq-info-help">Maximum 128 KB. SVG-ul este verificat la salvare; scripturile, imaginile și referințele externe nu sunt acceptate.</p>';

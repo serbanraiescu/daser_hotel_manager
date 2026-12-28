@@ -1,3 +1,9 @@
+# Aquarius 1.14.0 — Metode de plată și linkuri în footer
+
+- În Informații hotel → General se pot afișa sau ascunde metodele de plată și se pot adăuga, edita ori elimina opțiuni proprii.
+- Footerul afișează siglele EuPlătesc, Edenred, Pluxee și Up România pentru metodele selectate, cu fișiere incluse în temă.
+- Linkurile de informare folosesc paginile WordPress, ANPC și platforma SAL. Administratorii pot previzualiza schițele. Vizitatorii primesc linkuri către paginile publicate.
+
 # Aquarius 1.13.0 — Rezervare directă și tarif pe noapte
 
 - Ofertele afișează media pe noapte, numărul nopților și totalul. Pentru grupuri, media acoperă întregul grup.

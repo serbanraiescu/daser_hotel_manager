@@ -48,8 +48,21 @@ function aq_info_request(): array {
 aeq(aq_info_favorites() === [], 'First use has an empty valid favorites list');
 $info = aq_info_request(); $info['general']['name'] = 'TEST Hotel'; $info['general']['company_tax_id'] = 'PRIVATE-TEST'; $info['sections']['spa'] = ['title' => 'TEST SPA', 'description' => '<p>TEST descriere</p>', 'schedule' => 'TEST program', 'access' => 'TEST condiții', 'active' => 1]; $info['icon_favorites'] = '["lucide-wifi"]';
 aeq(aq_info_save($info) === '', 'Central save persists hotel, sections and favorites');
-aeq(get_option('aq_general')['name'] === 'TEST Hotel' && get_option('aq_hotel_info')['spa']['schedule'] === 'TEST program', 'Hotel details round trip');
 aeq(get_user_meta(get_current_user_id(), '_aq_icon_favorites', true) === ['lucide-wifi'], 'Favorites saved per user');
+$paymentFixture = aq_info_request() + ['payment_settings_present' => '1',
+    'payment_methods' => ['euplatesc', 'edenred', 'pluxee', 'up'], 'payment_custom_label' => 'TEST Plata în rate'];
+aeq(aq_info_save($paymentFixture) === '', 'Payment selection saves with the hotel form');
+$storedPayments = aq_info_payment_settings();
+$customPaymentId = array_key_last($storedPayments);
+aeq(count($storedPayments) === 5 && $storedPayments[$customPaymentId]['active'], 'Built-in and custom methods are stored');
+$paymentFixture = aq_info_request() + ['payment_settings_present' => '1',
+    'payment_custom' => [$customPaymentId => ['label' => 'TEST Rate opționale']]];
+aeq(aq_info_save($paymentFixture) === '' && aq_info_payment_settings() ===
+    [$customPaymentId => ['label' => 'TEST Rate opționale', 'active' => false]], 'Clearing all checkboxes hides every method while retaining the edited custom method');
+$paymentFixture = aq_info_request() + ['payment_settings_present' => '1',
+    'payment_custom' => [$customPaymentId => ['label' => '']]];
+aeq(aq_info_save($paymentFixture) === '' && aq_info_payment_settings() === [], 'Clearing custom name removes the method');
+aeq(get_option('aq_general')['name'] === 'TEST Hotel' && get_option('aq_hotel_info')['spa']['schedule'] === 'TEST program', 'Hotel details round trip');
 $info = aq_info_request(); $info['item_uid'] = $wifiUid; $info['catalog_item'] = aq_catalog_records()[$wifiUid]; $info['catalog_item']['name'] = 'TEST Wi-Fi redenumit'; $info['catalog_item']['active'] = 1;
 aeq(aq_info_save($info) === $wifiUid, 'Catalog update keeps stable ID');
 aeq(aq_catalog_records()[$wifiUid]['name'] === 'TEST Wi-Fi redenumit', 'Shared catalog name updated');

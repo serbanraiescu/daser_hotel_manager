@@ -3,6 +3,9 @@ defined('ABSPATH') || exit;
 add_action('after_setup_theme',function(){add_theme_support('title-tag');add_theme_support('post-thumbnails');add_theme_support('custom-logo');add_theme_support('html5',['search-form','gallery','caption','style','script']);});
 add_action('wp_enqueue_scripts',function(){if(is_front_page()){wp_register_style('aquarius-home',false,[],filemtime(__DIR__.'/home.css'));wp_enqueue_style('aquarius-home');wp_add_inline_style('aquarius-home',str_replace('assets/',trailingslashit(get_theme_file_uri('assets')),file_get_contents(__DIR__.'/home.css')));}else{wp_enqueue_style('aquarius',get_stylesheet_uri(),[],filemtime(__DIR__.'/style.css'));}wp_enqueue_script('aquarius-ui',get_theme_file_uri('ui.js'),[],filemtime(__DIR__.'/ui.js'),true);});
 remove_action('wp_head','wp_generator');remove_action('wp_head','print_emoji_detection_script',7);remove_action('wp_print_styles','print_emoji_styles');
+add_action('wp_enqueue_scripts', static function (): void {
+    wp_enqueue_style('aquarius-footer', get_theme_file_uri('footer.css'), [], filemtime(__DIR__ . '/footer.css'));
+});
 function aq_theme_html(string $html):string {
     foreach(['_astro','images','icons'] as $dir)$html=str_replace('/'.$dir.'/',get_theme_file_uri('assets/'.$dir.'/'),$html);
     $html=preg_replace_callback('/\b(href|action)="\/(?!\/)([^"]*)"/',fn($m)=>$m[1].'="'.esc_url(home_url('/'.$m[2])).'"',$html);

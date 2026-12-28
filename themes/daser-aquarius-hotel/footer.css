@@ -1,0 +1,6 @@
+.aq-payment-logos {margin-top: 24px}
+.aq-payment-processor {padding: 8px 12px; box-sizing: content-box; background: #19333a; border-radius: 6px}
+.aq-payment-row {display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 10px 0 0; list-style: none}
+.aq-payment-row li {display: grid; place-items: center; gap: 5px; background: #fff; padding: 8px 12px; border: 1px solid #e6d9cd; border-radius: 6px; font-size: 12px}
+.aq-payment-row img {object-fit: contain}
+.footer .aq-wp-legal {width: auto}
