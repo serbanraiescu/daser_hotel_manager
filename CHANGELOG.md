@@ -1,3 +1,7 @@
+# Aquarius 1.14.2 — Credit în footer
+
+- Creditul Daser Design Studio apare în dreapta copyrightului și trimite către daserdesign.ro.
+
 # Aquarius 1.14.1 — Footer reorganizat
 
 - Contactul și datele firmei apar sub logoul Aquarius. Linkurile utile au o coloană proprie, iar metodele de plată ocupă locul rubricii Noutăți & Oferte.

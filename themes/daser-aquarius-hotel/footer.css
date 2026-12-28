@@ -6,6 +6,8 @@
 .aq-footer-company {margin-top: 16px}
 .aq-hotel-footer .aq-footer-identity h2 {font: 600 13px var(--sans); margin-bottom: 5px}
 .aq-hotel-footer a:not(.brand):hover {text-decoration: underline}
+.aq-hotel-footer .footer-bottom {align-items: baseline; gap: 6px 16px}
+.aq-hotel-footer .footer-bottom .aq-footer-credit {margin-inline-start: auto; padding: 0; font-size: inherit; text-align: right; text-decoration: underline; text-underline-offset: 3px}
 @media (min-width: 1000px) {
     .aq-hotel-footer .footer-grid {grid-template-columns: minmax(0, 1.25fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.05fr)}
 }
