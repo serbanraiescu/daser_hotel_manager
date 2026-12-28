@@ -120,12 +120,10 @@ function aq_booking_page_html(): void {
         echo '<section id="cerere"><h2>Cererea salvată</h2><p><strong>' . esc_html($quote['offer']['name']) . '</strong></p>';
         aq_booking_room_lines($quote['offer']);
         echo '<p>' . esc_html($quote['stay']['checkin'] . ' — ' . $quote['stay']['checkout'] . ' · ' . $quote['stay']['adults'] . ' adulți · ' . count($quote['stay']['ages']) . ' copii') . '</p>';
-        echo '<p>Stare: <strong>' . esc_html($statusLabel) . '</strong> · total ' . esc_html(aq_pricing_decimal($quote['offer']['price_cents']) . ' ' . $quote['currency']) . '.</p><p>Referință: <code>' . esc_html($row['reference']) . '</code></p>';
+        echo '<p>Stare: <strong>' . esc_html($statusLabel) . '</strong> · total ' . esc_html(aq_pricing_decimal($quote['payment']['price_cents'] ?? $quote['offer']['price_cents']) . ' ' . $quote['currency']) . '.</p><p>Referință: <code>' . esc_html($row['reference']) . '</code></p>';
         if ($row['pms_id'] !== '') echo '<p>Rezervare confirmată de PMS: ' . esc_html($row['pms_id']) . '. Plata nu este verificată de acest modul.</p>';
         if ($row['status'] === 'sending' || $row['status'] === 'needs_reconciliation') echo '<p role="alert">Rezultatul necesită verificare manuală în 5starDesk. Nu retrimite și nu crea o copie înainte de reconciliere.</p>';
-        if ($row['status'] === 'local_request') {
-            aq_booking_form_start('send'); echo '<input type="hidden" name="reference" value="' . esc_attr($row['reference']) . '"><label><input type="checkbox" name="confirm_real" value="1" required> Confirm crearea unei rezervări REALE de test în 5starDesk. Disponibilitatea din 5starDesk și tariful WordPress vor fi verificate din nou.</label><p><button type="submit"' . (!aq_booking_live_enabled() ? ' disabled' : '') . '>Trimite în 5starDesk</button></p></form>';
-        }
+        aq_booking_payment_controls($row, $quote);
         echo '</section>';
     }
     echo '</main>';
@@ -158,13 +156,15 @@ function aq_booking_save_settings(array $input) {
 }
 function aq_booking_admin_page(): void {
     if (!current_user_can('manage_options')) return;
-    if (get_option('aq_booking_schema') !== '1') { echo '<div class="wrap"><h1>Rezervări și istoric</h1><p role="alert">Tabelele de istoric nu sunt pregătite. Verifică drepturile bazei de date și reîncarcă administrarea. Trimiterea rămâne blocată.</p></div>'; return; }
+    if (get_option('aq_booking_schema') !== '2') { echo '<div class="wrap"><h1>Rezervări și istoric</h1><p role="alert">Tabelele de istoric nu sunt pregătite. Verifică drepturile bazei de date și reîncarcă administrarea. Trimiterea rămâne blocată.</p></div>'; return; }
     $label = 'Deschide pagina de rezervare';
     echo '<div class="wrap aq-booking-test"><h1>Rezervări și istoric</h1><p><a class="button button-primary" href="' . esc_url(aq_booking_url()) . '">' . esc_html($label) . '</a></p>';
     $notice = get_transient('aq_booking_notice_' . get_current_user_id()); delete_transient('aq_booking_notice_' . get_current_user_id());
     if (is_string($notice)) echo '<p role="status">' . esc_html($notice) . '</p>';
     echo '<section><h2>Control trimitere 5starDesk</h2><p>Stare: <strong>' . (aq_booking_live_enabled() ? 'ACTIVATĂ' : 'DEZACTIVATĂ') . '</strong>. Activarea permite rezervări reale, chiar dacă landingul este activ. Fiecare trimitere necesită confirmare separată. Dezactivarea nu anulează o cerere deja în curs.</p>';
     aq_booking_form_start('settings'); echo '<input type="hidden" name="revision" value="' . esc_attr(aq_booking_settings_revision()) . '"><label><input type="checkbox" name="confirm_enable" value="1"> Înțeleg că activarea permite crearea rezervărilor reale de test.</label><p><button type="submit" name="enabled" value="1">Activează trimiterea</button> <button type="submit" name="enabled" value="0">Dezactivează trimiterea</button></p></form></section>';
+    echo '<section><h2>Plată online prin 5starDesk</h2><p>Butonul „Rezervă acum” deschide linkul de plată dacă 5starDesk îl returnează odată cu numărul rezervării. Verifică în proformă dacă solicitarea de plată integrală a fost acceptată.</p>';
+    echo '<p>Dacă furnizorul permite configurarea revenirii după plată, adresa este <code>' . esc_html(aq_booking_url(['aq_payment_return' => '1'])) . '</code>.</p><p>Revenirea deschide rezervarea în aceeași sesiune de administrator. Verifică încasarea separat în 5starDesk.</p></section>';
     echo '<section><h2>Istoric recent</h2><p>Toate evenimentele din această etapă sunt marcate <code>is_test=true</code>. „pms_confirmed” înseamnă rezervare creată în PMS; nu înseamnă plată confirmată. „sending” sau „needs_reconciliation” necesită verificare manuală. Nu există ștergere automată a istoricului.</p>';
     global $wpdb;
     $popular = $wpdb->get_results('SELECT checkin,checkout,COUNT(*) AS searches,SUM(status = \'available\') AS available,SUM(status = \'no_offers\') AS no_offers FROM ' . aq_booking_table('events') . " WHERE event_type = 'search' AND checkin IS NOT NULL GROUP BY checkin,checkout ORDER BY searches DESC,checkin ASC LIMIT 10", ARRAY_A);
@@ -180,7 +180,7 @@ function aq_booking_admin_page(): void {
     echo '</tbody></table></div></section><section><h2>Rapoarte n8n — numai citire</h2><p>Endpoint: <code>' . esc_html(rest_url('aquarius/v1/booking-history')) . '</code></p><p>Folosește un utilizator separat cu rolul „Aquarius rapoarte — numai citire” și o parolă de aplicație WordPress prin HTTPS. Paginare: <code>after_id=0&amp;limit=100</code>; salvează <code>next_after_id</code> numai după procesarea paginii. Sunt disponibile filtrele UTC <code>from</code>, <code>to</code> și <code>is_test</code>. Exportul nu include contactele, vârstele copiilor, cheile sau răspunsurile brute. Fluxul n8n nu este configurat automat.</p></section></div>';
 }
 add_action('admin_menu', static function (): void { add_submenu_page('aquarius-hotel', 'Rezervări și istoric', 'Rezervări și istoric', 'manage_options', 'aq-bookings', 'aq_booking_admin_page'); }, 20);
-foreach (['search', 'create', 'send', 'settings'] as $operation) add_action('admin_post_aq_booking_' . $operation, static function () use ($operation): void {
+foreach (['search', 'create', 'send', 'payment', 'settings'] as $operation) add_action('admin_post_aq_booking_' . $operation, static function () use ($operation): void {
     if (!current_user_can('manage_options')) wp_die('Acces interzis.', '', ['response' => 403]);
     check_admin_referer('aq_booking_' . $operation, 'aq_booking_nonce');
     $input = wp_unslash($_POST); $args = [];
@@ -193,10 +193,16 @@ foreach (['search', 'create', 'send', 'settings'] as $operation) add_action('adm
     elseif ($operation === 'settings') $result = aq_booking_save_settings($input);
     else {
         $reference = is_string($input['reference'] ?? null) ? $input['reference'] : '';
-        $result = aq_booking_send($reference, ($input['confirm_real'] ?? '') === '1');
+        if ($operation === 'payment') {
+            aq_booking_redirect_payment($reference);
+            $result = new WP_Error('aq_booking_payment_link', 'Linkul de plată nu este disponibil. Verifică mesajul hotelului sau contactează recepția.');
+        } else {
+            $result = aq_booking_send($reference, ($input['confirm_real'] ?? '') === '1', $input);
+            if (!is_wp_error($result)) aq_booking_redirect_payment($reference);
+        }
         if (aq_booking_uuid($reference)) $args['request'] = $reference;
         $row = aq_booking_request_row($reference);
-        if (is_wp_error($result) && $row) { $quote = json_decode($row['quote'], true); aq_booking_event('send_not_completed', $row['status'], $quote['stay'], $row['search_ref'], $reference, ['public_code' => $result->get_error_code()]); }
+        if ($operation === 'send' && is_wp_error($result) && $row) { $quote = json_decode($row['quote'], true); aq_booking_event('send_not_completed', $row['status'], $quote['stay'], $row['search_ref'], $reference, ['public_code' => $result->get_error_code()]); }
     }
     $message = is_wp_error($result) ? aq_booking_message($result) : match ($operation) {
         'search' => isset($result['stay']['rooms'])
@@ -229,6 +235,16 @@ function aq_booking_route(): void {
     nocache_headers();
     header('X-Robots-Tag: noindex, nofollow', true);
     header('Vary: Cookie', false);
+    if (($_GET['aq_payment_return'] ?? '') === '1') {
+        $ref = aq_booking_payment_return_ref();
+        if ($ref !== '') delete_transient(aq_booking_payment_return_key());
+        $message = $ref !== ''
+            ? 'Ai revenit la rezervare. Verifică încasarea în 5starDesk înainte de a relua plata.'
+            : 'Deschide cererea din istoricul rezervărilor și verifică încasarea în 5starDesk înainte de a relua plata.';
+        set_transient('aq_booking_notice_' . get_current_user_id(), $message, 600);
+        wp_safe_redirect(aq_booking_url($ref !== '' ? ['request' => $ref] : []), 303);
+        exit;
+    }
     if ($legacy) {
         $args = [];
         foreach (['aq_search_ref', 'search', 'request'] as $key) {
@@ -248,7 +264,7 @@ function aq_booking_route(): void {
     });
     wp_enqueue_style('aq-booking-test', plugins_url('booking.css', __FILE__), [], filemtime(__DIR__ . '/booking.css'));
     aq_booking_search_assets();
-    wp_enqueue_script('aq-booking-checkout', plugins_url('booking-checkout.js', __FILE__), [], filemtime(__DIR__ . '/booking-checkout.js'), true);
+    wp_enqueue_script('aq-booking-checkout', plugins_url('booking-checkout.js', __FILE__), ['aq-booking-search'], filemtime(__DIR__ . '/booking-checkout.js'), true);
     add_filter('template_include', static function (string $template): string {
         return locate_template('reservation.php') ?: __DIR__ . '/booking-template.php';
     }, 99);

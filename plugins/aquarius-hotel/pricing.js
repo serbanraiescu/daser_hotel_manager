@@ -31,10 +31,16 @@ document.addEventListener('DOMContentLoaded', () => {
             group.hidden = !active;
             group.querySelectorAll('input').forEach(input => { input.required = active; });
         });
+        const cotAmount = form.elements['pricing[cot_amount]'];
+        const cotUnit = form.elements['pricing[cot_unit]'];
+        if (cotAmount && cotUnit) cotUnit.required = cotAmount.value.trim() !== '';
     }
     conditions();
     form.addEventListener('change', () => { conditions(); dirty = true; });
-    form.addEventListener('input', () => { dirty = true; });
+    form.addEventListener('input', event => {
+        if (event.target.name === 'pricing[cot_amount]') conditions();
+        dirty = true;
+    });
     const rules = form.querySelector('#aq-child-rules');
     const add = form.querySelector('#aq-add-child');
     function updateRules() {

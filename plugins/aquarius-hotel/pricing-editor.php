@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 function aq_pricing_tabs(): array { return ['rates' => 'Tarife camere', 'occupancy' => 'Copii și adulți', 'payment' => 'Single și avans', 'taxes' => 'Taxe și beneficii', 'stay' => 'Check-in / Check-out']; }
 function aq_pricing_url(string $tab = 'rates'): string { return add_query_arg(['page' => 'aquarius-pricing', 'tab' => $tab], admin_url('admin.php')); }
 function aq_pricing_fields(): array {
-    return ['starts_on', 'ends_on', 'single_mode', 'single_percent', 'single_amount', 'deposit_mode', 'deposit_percent', 'deposit_amount', 'resort_tax_cents', 'resort_tax_mode', 'resort_tax_children', 'resort_tax_included', 'loyalty_percent', 'cot_inventory', 'adult_amount', 'adult_unit', 'checkin_time', 'checkout_time'];
+    return ['starts_on', 'ends_on', 'single_mode', 'single_percent', 'single_amount', 'deposit_mode', 'deposit_percent', 'deposit_amount', 'resort_tax_cents', 'resort_tax_mode', 'resort_tax_children', 'resort_tax_included', 'loyalty_percent', 'cot_inventory', 'cot_amount', 'cot_unit', 'adult_amount', 'adult_unit', 'checkin_time', 'checkout_time'];
 }
 function aq_pricing_cents($input) {
     if ($input === '' || $input === null) return null;
@@ -16,6 +16,12 @@ function aq_pricing_integer($input, int $max) {
     if ($input === '' || $input === null) return null;
     if ((!is_string($input) && !is_int($input)) || !preg_match('/^(0|[1-9][0-9]{0,8})$/D', (string) $input) || (int) $input > $max) return new WP_Error('aq_pricing_integer', 'Introdu un număr întreg între 0 și ' . $max . '.');
     return (int) $input;
+}
+function aq_pricing_cot_inventory(array $pricing): int {
+    $value = $pricing['cot_inventory'] ?? null;
+    if ($value === null || $value === '') return 2;
+    $inventory = aq_pricing_integer($value, 20);
+    return is_int($inventory) ? $inventory : 0;
 }
 function aq_pricing_types() {
     $result = [];
@@ -43,10 +49,30 @@ function aq_pricing_validate(array $request) {
     foreach (['children', 'room_rates'] as $key) if (isset($current[$key]) && !is_array($current[$key])) return new WP_Error('aq_pricing_data', 'Regulile importate necesită verificarea formatului înainte de editare.');
     foreach ($current['children'] ?? [] as $row) if (!is_array($row)) return new WP_Error('aq_pricing_data', 'Un interval importat necesită verificare înainte de editare.');
     $input = $request['pricing']; $data = $current;
-    foreach (aq_pricing_fields() as $key) if (!array_key_exists($key, $input) || (!is_string($input[$key]) && !is_int($input[$key]) && $input[$key] !== null)) return new WP_Error('aq_pricing_form', 'Formular incomplet sau invalid. Reîncarcă pagina.');
+    $hasCotPrice = array_key_exists('cot_amount', $input) || array_key_exists('cot_unit', $input);
+    foreach (aq_pricing_fields() as $key) {
+        // A form opened before the update does not carry the new cot price fields.
+        if (!$hasCotPrice && in_array($key, ['cot_amount', 'cot_unit'], true)) continue;
+        if (!array_key_exists($key, $input) || (!is_string($input[$key]) && !is_int($input[$key]) && $input[$key] !== null)) {
+            return new WP_Error('aq_pricing_form', 'Formular incomplet sau invalid. Reîncarcă pagina.');
+        }
+    }
     foreach (['single_amount', 'deposit_amount', 'adult_amount', 'resort_tax_cents'] as $key) {
         $value = aq_pricing_cents($input[$key]); if (is_wp_error($value)) return $value;
         $data[$key] = $value === null ? null : ($key === 'resort_tax_cents' ? $value : aq_pricing_decimal($value));
+    }
+    if ($hasCotPrice) {
+        $amount = aq_pricing_cents($input['cot_amount']);
+        if (is_wp_error($amount)) return $amount;
+        $unit = $input['cot_unit'] === '' ? null : $input['cot_unit'];
+        if ($unit !== null && !in_array($unit, ['night', 'stay'], true)) {
+            return new WP_Error('aq_pricing_choice', 'Alege o unitate validă pentru tariful pătuțului.');
+        }
+        if ($amount !== null && $unit === null) {
+            return new WP_Error('aq_pricing_required', 'Alege dacă tariful pătuțului se aplică pe noapte sau pe sejur.');
+        }
+        $data['cot_amount'] = $amount === null ? null : aq_pricing_decimal($amount);
+        $data['cot_unit'] = $unit;
     }
     foreach (['single_percent' => 100, 'deposit_percent' => 100, 'loyalty_percent' => 100, 'cot_inventory' => 20] as $key => $max) {
         $value = aq_pricing_integer($input[$key], $max); if (is_wp_error($value)) return $value; $data[$key] = $value;

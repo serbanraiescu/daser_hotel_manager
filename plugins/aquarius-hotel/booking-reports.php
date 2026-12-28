@@ -9,7 +9,7 @@ function aq_booking_history(array $query = []) {
     global $wpdb;
     $after = $query['after_id'] ?? '0'; $limit = $query['limit'] ?? '100';
     if (!is_string($after) || !preg_match('/^[0-9]{1,18}$/D', $after) || !is_string($limit) || !preg_match('/^[0-9]{1,3}$/D', $limit) || (int) $limit < 1 || (int) $limit > 200) return new WP_Error('aq_booking_query', 'Cursor sau limită invalidă.', ['status' => 400]);
-    if (get_option('aq_booking_schema') !== '1') return aq_booking_error('storage');
+    if (get_option('aq_booking_schema') !== '2') return aq_booking_error('storage');
     $where = 'id > %d'; $args = [(int) $after];
     foreach (['from' => '>=', 'to' => '<='] as $name => $comparison) {
         if (!isset($query[$name]) || $query[$name] === '') continue;
@@ -33,6 +33,8 @@ function aq_booking_history(array $query = []) {
         if ($row['checkin'] !== null) $item['room_count'] = (int) ($payload['room_count'] ?? 1);
         if (is_array($payload)) foreach (['category', 'price_cents', 'currency', 'pms_id', 'payment_status', 'offer_count', 'observed_count', 'public_code'] as $key) if (isset($payload[$key]) && is_scalar($payload[$key])) $item[$key] = $payload[$key];
         if (isset($item['price_cents'])) $item['price_cents'] = (string) $item['price_cents'];
+        if (in_array($payload['payment_choice'] ?? null, ['full','deposit'], true)) $item['payment_choice'] = $payload['payment_choice'];
+        if (isset($payload['crib_count'])) $item['crib_count'] = (int) $payload['crib_count'];
         $items[] = $item;
     }
     return ['schema_version' => 1, 'timezone' => 'UTC', 'items' => $items, 'next_after_id' => $items ? (string) end($items)['id'] : $after, 'has_more' => $more];

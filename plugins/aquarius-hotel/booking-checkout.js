@@ -29,6 +29,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const save = checkout.querySelector('[data-save]');
     const review = checkout.querySelector('[data-aq-review]');
     const field = name => form.elements.namedItem(name);
+    const full = field('pay_full');
+    let total = 0n;
+    const money = cents => (cents / 100n).toString() + '.' + (cents % 100n).toString().padStart(2, '0') + ' RON';
+    function paymentChoice() {
+        field('reviewed').checked = false;
+        checkout.querySelector('[data-payment-choice]').textContent = full.checked
+            ? 'Solicităm plata integrală de ' + money(total) + '. Dacă pagina de plată afișează altă sumă, oprește plata și contactează recepția.'
+            : 'Vei primi proforma de avans conform regulilor 5starDesk. Verifică suma înainte de plată.';
+    }
+    full.addEventListener('change', paymentChoice);
     let active = 0;
     function billing() {
         const company = field('billing_type').value === 'company';
@@ -54,13 +64,20 @@ document.addEventListener('DOMContentLoaded', () => {
         row('Camere', selected.querySelector('strong').textContent);
         const rooms = selected.querySelector('.aq-package');
         if (rooms) review.lastElementChild.append(rooms.cloneNode(true));
-        row('Total cazare', selected.querySelector('.aq-offer-total strong').textContent);
+        const lodging = BigInt(selected.querySelector('[name="offer_key"]').dataset.cents);
+        const cribs = BigInt(field('cots')?.selectedOptions[0]?.dataset.cents || '0');
+        total = lodging + cribs;
+        row('Cazare', money(lodging));
+        if (Number(value('cots')) > 0) row('Pătuț bebeluș × ' + value('cots'), money(cribs));
+        row('Total sejur', money(total));
+        full.disabled = total === 0n;
+        if (full.disabled) full.checked = false;
+        paymentChoice();
         row('Contact', ['name', 'email', 'phone'].map(value).join(' · '));
         row('Facturare', [value('billing_name') || value('name'), value('billing_type') === 'company' && value('tax_id'),
             value('country'), value('city'), value('street')].filter(Boolean).join(' · '));
         row('Solicitări', Array.from(checkout.querySelectorAll('[name="services[]"]:checked'),
             input => input.closest('label').textContent.trim()).join(', '));
-        if (Number(value('cots')) > 0) row('Pătuțuri', value('cots'));
         row('Observații', value('notes'));
     }
     function show(i, focus = true) {

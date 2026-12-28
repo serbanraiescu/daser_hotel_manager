@@ -1,3 +1,12 @@
+# Aquarius 1.12.0 — Plată online și pătuț bebeluș
+
+- Opțiune de solicitare a plății integrale, cu confirmare administrativă pentru testul parametrului experimental 5starDesk. Avansul existent rămâne implicit.
+- Redirecționare către linkul valid returnat după crearea rezervării și reluarea plății din aceeași cerere. Linkurile sunt criptate și excluse din istoric și export.
+- Tarif configurabil pentru pătuț bebeluș, implicit două bucăți, calcul exact pe noapte sau pe sejur și verificarea disponibilității locale la trimitere. Recepția confirmă stocul folosit în celelalte canale.
+- Revenire pregătită pe pagina rezervării, dependentă de configurarea furnizorului. Starea încasării rămâne neconfirmată în WordPress.
+- Migrare fără ștergerea cererilor și export n8n extins cu opțiunea de plată și numărul pătuțurilor.
+- Verificări locale cu răspunsuri PMS simulate. Fluxul comercial de plată integrală și revenirea de la procesator necesită verificare pe contul hotelului.
+
 # Aquarius 1.11.0 — Rezervări individuale și de grup
 
 - Pagina principală și pagina de rezervare folosesc același formular pentru date, camere, adulți și vârstele copiilor. Pe telefoane, bara de jos păstrează la îndemână butonul „Rezervă acum”.

@@ -23,11 +23,6 @@ function aq_booking_services(): array {
     return $items;
 }
 
-function aq_booking_cots(array $stay): int {
-    $inventory = aq_pricing_integer(aq_booking_pricing_snapshot()['cot_inventory'] ?? '', 20);
-    return is_int($inventory) ? min($inventory, count($stay['ages'])) : 0;
-}
-
 // Only the encrypted contact record contains billing details, free text and requests.
 function aq_booking_details(array $input, array $stay) {
     $contact = [];
@@ -50,10 +45,10 @@ function aq_booking_details(array $input, array $stay) {
         $contact['tax_id'] = '';
         if ($contact['billing_name'] === '') $contact['billing_name'] = $contact['name'];
     }
-    $cots = aq_pricing_integer($input['cots'] ?? '0', aq_booking_cots($stay));
+    $cots = aq_pricing_integer($input['cots'] ?? '0', 20);
     $services = $input['services'] ?? [];
     $available = aq_booking_services();
-    $invalid = new WP_Error('aq_booking_services', 'Verifică serviciile și pătuțurile solicitate. Disponibilitatea lor trebuie confirmată de recepție.');
+    $invalid = new WP_Error('aq_booking_services', 'Verifică serviciile și numărul de pătuțuri pentru bebeluși.');
     if (!is_int($cots) || !is_array($services) || !array_is_list($services) || count($services) > count($available)) return $invalid;
     $contact['cots'] = $cots;
     $contact['services'] = [];
@@ -74,7 +69,6 @@ function aq_booking_pms_contact(array $contact): array {
             . ($company ? ' · CUI/CIF ' . $contact['tax_id'] : '') . ' · ' . $contact['country'] . ', ' . $contact['city'] . ', ' . $contact['street'];
     }
     if (!empty($contact['services'])) $lines[] = 'Servicii de confirmat la recepție · ' . implode(', ', $contact['services']);
-    if (!empty($contact['cots'])) $lines[] = 'Pătuțuri de confirmat la recepție · ' . $contact['cots'];
     if (!empty($contact['notes'])) $lines[] = 'Observații oaspete · ' . $contact['notes'];
     if ($lines) $payload['notes'] = implode("\n", $lines);
     return $payload;
@@ -102,7 +96,7 @@ function aq_booking_checkout_form(string $searchRef, array $quote): void {
     $stay = $quote['stay'];
     $group = isset($stay['rooms']);
     $services = aq_booking_services();
-    $cots = aq_booking_cots($stay);
+    $cribOptions = aq_booking_crib_options($stay);
     $types = aq_pricing_types();
     $dates = implode(' – ', array_map(static fn($date) => (new DateTimeImmutable($date))->format('d.m.Y'), [$stay['checkin'], $stay['checkout']]));
     $summary = $dates . ' · ' . aq_booking_party_text($stay);
@@ -125,7 +119,7 @@ function aq_booking_checkout_form(string $searchRef, array $quote): void {
                 <label class="aq-booking-offer">
                     <?php echo $photo; ?>
                     <span class="aq-offer-heading">
-                        <input type="radio" name="offer_key" value="<?php echo esc_attr($key); ?>" required>
+                        <input type="radio" name="offer_key" value="<?php echo esc_attr($key); ?>" data-cents="<?php echo esc_attr((string) $offer['price_cents']); ?>" required>
                         <strong><?php echo esc_html($offer['name'] . ($offer['is_draft'] ? ' [draft]' : '')); ?></strong>
                     </span>
                     <?php aq_booking_room_lines($offer); ?>
@@ -136,16 +130,20 @@ function aq_booking_checkout_form(string $searchRef, array $quote): void {
         </fieldset>
         <fieldset data-step>
             <legend>Solicitări pentru sejur</legend>
-            <?php if ($services || $cots) : ?>
+            <?php if ($services) : ?>
             <p>Poți solicita detalii despre serviciile hotelului. Recepția verifică ce se aplică fiecărei camere și confirmă eventualele costuri separat de totalul cazării.</p>
             <?php foreach ($services as $uid => $label) : ?>
                 <label class="aq-check"><input type="checkbox" name="services[]" value="<?php echo esc_attr($uid); ?>"> <span><?php echo esc_html($label); ?></span></label>
             <?php endforeach; ?>
-            <?php if ($cots) : ?>
-                <label class="aq-booking-field"><span>Pătuțuri pentru copii</span><select name="cots">
-                <?php for ($i = 0; $i <= $cots; $i++) echo '<option value="' . $i . '">' . ($i ?: 'Nu solicit') . '</option>'; ?>
+            <?php endif; ?>
+            <?php if (count($cribOptions) > 1) : ?>
+                <label class="aq-booking-field"><span>Pătuț bebeluș</span><select name="cots">
+                <?php foreach ($cribOptions as $i => $option) echo '<option value="' . (int) $i . '" data-cents="' . (int) $option['total_cents'] . '">' . esc_html($option['label']) . '</option>'; ?>
                 </select></label>
-            <?php endif; endif; ?>
+                <p>Prețul pentru întregul sejur se adaugă la total. Recepția verifică disponibilitatea înainte de trimiterea rezervării.</p>
+            <?php elseif (array_filter($stay['ages'], static fn($age) => $age <= 2)) : ?>
+                <p>Pătuțul de bebeluș nu este disponibil online pentru selecția ta. Poți întreba recepția în observații.</p>
+            <?php endif; ?>
             <label class="aq-booking-field"><span>Observații pentru recepție (opțional)</span><textarea rows="3" name="notes" maxlength="1500" placeholder="De exemplu, camere apropiate"></textarea></label>
         </fieldset>
         <fieldset data-step>
@@ -165,8 +163,14 @@ function aq_booking_checkout_form(string $searchRef, array $quote): void {
         <fieldset data-step>
             <legend>Verifică rezervarea</legend>
             <div data-aq-review></div>
-            <p>Salvarea creează o cerere în WordPress. Disponibilitatea se verifică din nou la trimiterea în 5starDesk. Nu se încasează plăți.</p>
-            <label class="aq-check"><input type="checkbox" name="reviewed" value="1" required> <span>Am verificat camerele, oaspeții, totalul și datele de facturare.</span></label>
+            <noscript><p>După salvare vei vedea totalul calculat înainte de a confirma rezervarea.</p></noscript>
+            <div class="aq-payment-box">
+                <label class="aq-check"><input type="checkbox" name="pay_full" value="1"> <strong>Vreau să achit integral sejurul</strong></label>
+                <p>Totalul acoperă cazarea și pătuțurile selectate. Serviciile solicitate și eventualele taxe de achitat la hotel se verifică separat cu recepția.</p>
+                <p data-payment-choice aria-live="polite">Implicit, 5starDesk generează proforma pentru avans. Dacă alegi plata integrală, verifică suma pe pagina de plată înainte de a continua.</p>
+            </div>
+            <p>Salvează cererea pentru verificarea finală. Butonul „Rezervă acum” de la confirmare deschide pagina de plată dacă 5starDesk emite un link valid.</p>
+            <label class="aq-check"><input type="checkbox" name="reviewed" value="1" required> <span>Am verificat camerele, oaspeții, tarifele și datele de facturare.</span></label>
         </fieldset>
         <div class="aq-checkout-actions">
             <button type="button" data-prev hidden>Înapoi</button>

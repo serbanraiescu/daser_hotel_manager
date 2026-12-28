@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 
 function aq_booking_live_enabled(): bool {
-    if (get_option('aq_booking_schema') !== '1') return false;
+    if (get_option('aq_booking_schema') !== '2') return false;
     wp_cache_delete('aq_booking_settings', 'options');
     return get_option('aq_booking_settings', [])['allow_live_send'] ?? false;
 }
@@ -11,7 +11,7 @@ function aq_booking_current_revision(): string {
     wp_cache_delete('last_changed', 'posts');
     $inventory = aq_channel_inventory();
     if (!is_wp_error($inventory)) foreach (array_merge(array_column($inventory['types'], 'id'), array_keys($inventory['units'])) as $id) clean_post_cache($id);
-    return hash('sha256', 'wordpress-pricing-v1|' . aq_channel_revision() . '|' . aq_booking_pricing_revision());
+    return hash('sha256', 'wordpress-pricing-v2|' . aq_channel_revision() . '|' . aq_booking_pricing_revision());
 }
 function aq_booking_calendar(array $stay) {
     if (!current_user_can('manage_options')) return aq_booking_error('access');
@@ -134,7 +134,7 @@ function aq_booking_fetch(array $stay, ?array $calendar = null) {
 }
 function aq_booking_search(array $input) {
     if (!current_user_can('manage_options')) return aq_booking_error('access');
-    if (get_option('aq_booking_schema') !== '1') return aq_booking_error('storage');
+    if (get_option('aq_booking_schema') !== '2') return aq_booking_error('storage');
     $throttle = 'aq_booking_search_' . get_current_user_id();
     if (get_transient($throttle)) return aq_booking_error('busy');
     set_transient($throttle, 1, 3);
@@ -173,19 +173,26 @@ function aq_booking_create(array $input) {
     $contact = aq_booking_details($input, $quote['stay']);
     if (is_wp_error($contact)) return $contact;
     $selected = ['stay' => $quote['stay'], 'revision' => $quote['revision'], 'expires_at' => $quote['expires_at'], 'currency' => $quote['currency'], 'offer_key' => $key, 'offer' => $quote['offers'][$key]];
-    $hash = hash_hmac('sha256', wp_json_encode([$ref, $selected, $contact]), wp_salt('auth'));
+    $choice = $input['pay_full'] ?? '0';
+    if (!in_array($choice, ['0','1'], true)) return aq_booking_error('confirm');
     $table = aq_booking_table('requests');
     $existing = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE search_ref = %s OR idempotency_key = %s", $ref, $idem), ARRAY_A);
-    if ($existing) return (int) $existing['actor_id'] === get_current_user_id() && hash_equals($existing['request_hash'], $hash) ? $existing['reference'] : aq_booking_error('conflict');
+    if ($existing && ((int) $existing['actor_id'] !== get_current_user_id() || $existing['search_ref'] !== $ref)) return aq_booking_error('conflict');
+    // An identical form replay must not compete with the stock held by its own reservation.
+    $payment = aq_booking_payment_breakdown($quote['stay'], $selected['offer'], $choice === '1' ? 'full' : 'deposit', $contact['cots'], $existing['reference'] ?? '');
+    if (is_wp_error($payment)) return $payment;
+    $selected['payment'] = $payment;
+    $hash = hash_hmac('sha256', wp_json_encode([$ref, $selected, $contact]), wp_salt('auth'));
+    if ($existing) return hash_equals($existing['request_hash'], $hash) ? $existing['reference'] : aq_booking_error('conflict');
     $cipher = aq_booking_contact_cipher($contact); if (is_wp_error($cipher)) return $cipher;
     $reference = wp_generate_uuid4(); $now = gmdate('Y-m-d H:i:s');
     return aq_booking_atomic(static function () use ($wpdb, $table, $reference, $ref, $idem, $selected, $hash, $cipher, $now) {
-        if ($wpdb->insert($table, ['reference' => $reference, 'search_ref' => $ref, 'idempotency_key' => $idem, 'actor_id' => get_current_user_id(), 'created_at' => $now, 'updated_at' => $now, 'status' => 'local_request', 'request_hash' => $hash, 'quote' => wp_json_encode($selected), 'contact_ciphertext' => $cipher]) !== 1) return aq_booking_error('storage');
-        $event = aq_booking_event('local_request_created', 'local_request', $selected['stay'], $ref, $reference, ['category' => $selected['offer']['category'], 'price_cents' => $selected['offer']['price_cents'], 'currency' => $selected['currency']]);
+        if ($wpdb->insert($table, ['reference' => $reference, 'search_ref' => $ref, 'idempotency_key' => $idem, 'actor_id' => get_current_user_id(), 'created_at' => $now, 'updated_at' => $now, 'status' => 'local_request', 'request_hash' => $hash, 'quote' => wp_json_encode($selected), 'contact_ciphertext' => $cipher, 'crib_count' => $selected['payment']['crib_count']]) !== 1) return aq_booking_error('storage');
+        $event = aq_booking_event('local_request_created', 'local_request', $selected['stay'], $ref, $reference, aq_booking_payment_event($selected));
         return is_wp_error($event) ? $event : $reference;
     });
 }
-function aq_booking_send(string $reference, bool $confirmed) {
+function aq_booking_send(string $reference, bool $confirmed, array $checks = []) {
     if (!current_user_can('manage_options')) return aq_booking_error('access');
     if (!$confirmed) return aq_booking_error('confirm');
     if (!aq_booking_live_enabled()) return aq_booking_error('disabled');
@@ -199,6 +206,8 @@ function aq_booking_send(string $reference, bool $confirmed) {
         if ($row['attempted'] !== '0' || $row['status'] !== 'local_request') return aq_booking_error('attempted');
         $quote = json_decode($row['quote'], true);
         if (!is_array($quote) || ($quote['expires_at'] ?? 0) <= time() || !hash_equals(aq_booking_current_revision(), (string) ($quote['revision'] ?? ''))) return aq_booking_error('expired');
+        $approval = aq_booking_payment_confirmations($quote, $checks);
+        if (is_wp_error($approval)) return $approval;
         $validatedStay = aq_booking_stay(aq_booking_stay_fields($quote['stay']));
         if (is_wp_error($validatedStay) || isset($validatedStay['rooms']) !== isset($quote['offer']['rooms'])) return aq_booking_error('expired');
         $group = isset($validatedStay['rooms']);
@@ -214,7 +223,7 @@ function aq_booking_send(string $reference, bool $confirmed) {
         if (!aq_booking_live_enabled()) return aq_booking_error('disabled');
         if (!hash_equals(aq_booking_current_revision(), $quote['revision'])) return aq_booking_error('expired');
         $contact = aq_booking_contact_plain($row['contact_ciphertext']); if (is_wp_error($contact)) return $contact;
-        $intent = aq_booking_atomic(static function () use ($wpdb, $table, $reference, $quote, $row) {
+        $intent = aq_booking_claim_inventory($reference, $quote, static function () use ($wpdb, $table, $reference, $quote, $row) {
             if ($wpdb->update($table, ['attempted' => 1, 'status' => 'sending', 'updated_at' => gmdate('Y-m-d H:i:s')], ['reference' => $reference, 'attempted' => 0, 'status' => 'local_request']) !== 1) return aq_booking_error('storage');
             return aq_booking_event('send_started', 'sending', $quote['stay'], $row['search_ref'], $reference);
         });
@@ -222,9 +231,10 @@ function aq_booking_send(string $reference, bool $confirmed) {
         $response = aq_booking_transport($reference);
         $status = is_wp_error($response) ? ($response->get_error_code() === 'aq_booking_rejected' ? 'pms_rejected' : 'needs_reconciliation') : 'pms_confirmed';
         $pmsId = is_wp_error($response) ? '' : $response['pms_id'];
-        $stored = aq_booking_atomic(static function () use ($wpdb, $table, $reference, $status, $pmsId, $quote, $row) {
-            if ($wpdb->update($table, ['status' => $status, 'pms_id' => $pmsId, 'updated_at' => gmdate('Y-m-d H:i:s')], ['reference' => $reference, 'status' => 'sending', 'attempted' => 1]) !== 1) return aq_booking_error('storage');
-            return aq_booking_event($status, $status, $quote['stay'], $row['search_ref'], $reference, ['category' => $quote['offer']['category'], 'price_cents' => $quote['offer']['price_cents'], 'currency' => $quote['currency'], 'pms_id' => $pmsId, 'payment_status' => 'unknown']);
+        $sealed = is_wp_error($response) ? '' : aq_booking_seal_link($reference, $response['payment_url'] ?? '');
+        $stored = aq_booking_atomic(static function () use ($wpdb, $table, $reference, $status, $pmsId, $quote, $row, $sealed) {
+            if ($wpdb->update($table, ['status' => $status, 'pms_id' => $pmsId, 'payment_ciphertext' => $sealed, 'updated_at' => gmdate('Y-m-d H:i:s')], ['reference' => $reference, 'status' => 'sending', 'attempted' => 1]) !== 1) return aq_booking_error('storage');
+            return aq_booking_event($status, $status, $quote['stay'], $row['search_ref'], $reference, aq_booking_payment_event($quote) + ['pms_id' => $pmsId, 'payment_status' => 'unknown']);
         });
         if (is_wp_error($stored) || is_wp_error($response)) return aq_booking_error($status === 'pms_rejected' ? 'rejected' : 'uncertain');
         return $reference;
@@ -245,11 +255,21 @@ function aq_booking_transport(string $reference) {
     if ($wpdb->update(aq_booking_table('requests'), ['dispatch_claimed' => 1], ['reference' => $reference, 'actor_id' => get_current_user_id(), 'status' => 'sending', 'attempted' => 1, 'dispatch_claimed' => 0]) !== 1) return aq_booking_error('attempted');
     $offer = $quote['offer'];
     $rooms = [];
-    foreach ($offer['rooms'] ?? [$offer + $quote['stay']] as $room) {
-        $rooms[] = ['id' => $room['pms_id'], 'rate_id' => $room['rate_id'], 'price' => aq_pricing_decimal($room['price_cents']),
+    $cribNotes = [];
+    foreach ($offer['rooms'] ?? [$offer + $quote['stay']] as $i => $room) {
+        $line = $quote['payment']['lines'][$i];
+        $price = aq_pricing_decimal($line['price_cents']);
+        $item = ['id' => $room['pms_id'], 'rate_id' => $room['rate_id'], 'price' => $price,
             'adults' => (string) $room['adults'], 'children' => (string) count($room['ages']), 'child_ages' => implode(',', $room['ages']), 'produse_extra' => []];
+        // The account's default advance is kept untouched. This optional fixed amount
+        // is an administrator-confirmed experiment, not evidence of an issued invoice.
+        if ($quote['payment']['payment_choice'] === 'full') $item['procent_plata'] = $price . 'RON';
+        if ($line['crib_count']) $cribNotes[] = 'Camera ' . ($i + 1) . ' · pătuț bebeluș × ' . $line['crib_count'] . ' · ' . aq_pricing_decimal($line['crib_cents']) . ' RON inclus în prețul camerei';
+        $rooms[] = $item;
     }
     $reservation = aq_booking_pms_contact($contact) + ['id' => $reference, 'checkin' => $quote['stay']['checkin'], 'checkout' => $quote['stay']['checkout'], 'rooms' => $rooms];
+    if ($quote['payment']['payment_choice'] === 'full') $cribNotes[] = 'Solicitare plată integrală · ' . aq_pricing_decimal($quote['payment']['price_cents']) . ' RON';
+    if ($cribNotes) $reservation['notes'] = trim(($reservation['notes'] ?? '') . "\n" . implode("\n", $cribNotes));
     $endpoint = 'https://www.5stardesk.com/apih.php';
     $curl = static function ($handle, $args, $url) use ($endpoint): void { if ($url === $endpoint && function_exists('curl_setopt')) curl_setopt($handle, CURLOPT_CONNECTTIMEOUT, 3); };
     add_action('http_api_curl', $curl, 10, 3);
@@ -262,5 +282,5 @@ function aq_booking_transport(string $reference) {
     if (is_wp_error($data)) return aq_booking_error('uncertain');
     if (in_array($data['ok'] ?? null, [false, 'false'], true)) return new WP_Error('aq_booking_rejected', 'Refuz explicit PMS.');
     if (!in_array($data['ok'] ?? null, [true, 'true'], true) || is_wp_error(aq_channel_id($data['id_rezervare'] ?? null, false))) return aq_booking_error('uncertain');
-    return ['pms_id' => $data['id_rezervare']];
+    return ['pms_id' => $data['id_rezervare'], 'payment_url' => aq_booking_payment_url($data['link_plata'] ?? null)];
 }

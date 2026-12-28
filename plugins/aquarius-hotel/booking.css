@@ -31,6 +31,12 @@ main.aq-booking-test h2 {font:500 clamp(1.6rem,3vw,2rem)/1.2 var(--serif,Georgia
 .aq-package,.aq-package>span {display:grid;gap:10px}
 .aq-package>span {gap:2px;font-size:.9rem}
 .aq-check {cursor:pointer;min-height:44px;margin-bottom:8px}
+.aq-payment-box {padding:16px 20px;margin:16px 0;background:#f8f6f2;border-left:4px solid #8c1d18;border-radius:4px}
+.aq-payment-box:has(input:checked) {background:#fff3e8}
+.aq-payment-box p:last-child {margin:0}
+.aq-payment-box .aq-check {margin:0}
+.aq-payment-box .aq-check strong {color:#77201a}
+.aq-booking-test #cerere .aq-check {align-items:baseline}
 .aq-booking-test textarea {font:inherit;min-width:0;width:100%;padding:12px;border:1px solid #767676;border-radius:4px;resize:vertical}
 .aq-checkout-actions {justify-content:flex-end;flex-wrap:wrap}
 .aq-checkout-actions button {margin:0}

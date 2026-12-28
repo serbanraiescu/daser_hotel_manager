@@ -101,7 +101,9 @@ Verificările locale nu înlocuiesc primul test complet de actualizare în WordP
 
 Mesajele pentru clienți sunt disponibile prin `aq_channel_public_notice`, cu previzualizare în panou. Textul tehnic al providerului nu este transmis publicului, iar nopțile minime nu sunt inventate. Formularul public live nu este activat de acest update; tema păstrează contactul pentru rezervări.
 
-## Rezervări individuale și de grup — 1.11.0
+## Rezervări individuale și de grup — 1.12.0
+
+Versiunea 1.12.0 adaugă tariful pentru pătuț bebeluș, solicitarea experimentală a plății integrale și deschiderea linkului valid emis de 5starDesk. Revenirea pe site necesită configurarea furnizorului. Suma efectivă din proformă și încasarea se verifică în PMS. Instrucțiunile și limitele sunt în [ghidul rezervărilor](docs/BOOKING_TEST.md).
 
 Deschide **Rezervă acum** în tema WordPress sau folosește **Aquarius Hotel → Rezervări și istoric → Deschide pagina de rezervare**. Din 1.9.0, fluxul se află la `/rezervare/`. Numai administratorii autentificați pot căuta sau salva cereri; vizitatorii continuă să vadă landingul. Actualizează și tema pentru butonul de test din zona de disponibilitate; fără tema actualizată poți folosi linkul din administrare.
 

@@ -186,7 +186,7 @@ try {
             $plugin = $repo . '/plugins/aquarius-hotel/';
             $theme = $repo . '/themes/daser-aquarius-hotel/';
             $homeFixture = '<main><h1>Aquarius</h1><div class="container booking-wrap" style="margin-top:5rem">' . $themeBooking . '</div></main>';
-            foreach (['booking' => $bookingHtml, 'booking-group' => $groupBookingHtml, 'booking-home' => $homeFixture, 'booking-admin' => $bookingAdminHtml] as $label => $html) {
+            foreach (['booking' => $bookingHtml, 'booking-group' => $groupBookingHtml, 'booking-cribs' => $cribBookingHtml, 'booking-home' => $homeFixture, 'booking-admin' => $bookingAdminHtml] as $label => $html) {
                 $bookingStyles = $styles;
                 if ($label === 'booking-admin') {
                     $html = '<main>' . $html . '</main>';

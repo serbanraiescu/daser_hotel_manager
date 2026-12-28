@@ -81,9 +81,14 @@ function aq_pricing_render(): void {
             aq_pricing_select('pricing[resort_tax_mode]', 'Mod de calcul taxă', $values['resort_tax_mode'], ['person_night' => 'Pe persoană / noapte', 'person_stay' => 'Pe persoană / sejur', 'stay' => 'Pe rezervare / sejur']);
             aq_pricing_select('pricing[resort_tax_children]', 'Taxa se aplică și copiilor', $values['resort_tax_children'], ['0' => 'Nu', '1' => 'Da']);
             aq_pricing_select('pricing[resort_tax_included]', 'Taxa este inclusă în tariful camerei', $values['resort_tax_included'], ['0' => 'Nu — se achită separat', '1' => 'Da']);
-            echo '</div><hr><h3>Fidelitate și pătuțuri</h3><div class="aq-info-fields">';
+            echo '</div><hr><h3>Fidelitate</h3><div class="aq-info-fields">';
             aq_pricing_input('pricing[loyalty_percent]', 'Reducere fidelitate (%)', $values['loyalty_percent'], 'number', 'min="0" max="100" step="1"');
-            aq_pricing_input('pricing[cot_inventory]', 'Pătuțuri disponibile în hotel', $values['cot_inventory'], 'number', 'min="0" max="20" step="1"'); echo '</div>';
+            echo '</div><hr><h3>Pătuț bebeluș</h3>';
+            echo '<p class="aq-info-help">Tariful pătuțului intră în totalul online după verificarea disponibilității. Introdu 0 pentru gratuitate.</p><div class="aq-info-fields">';
+            aq_pricing_input('pricing[cot_inventory]', 'Număr de pătuțuri (gol: 2, 0: dezactivat)', $values['cot_inventory'], 'number', 'min="0" max="20" step="1" placeholder="2"');
+            aq_pricing_money_input('pricing[cot_amount]', 'Tarif (lei / pătuț)', $values['cot_amount']);
+            aq_pricing_select('pricing[cot_unit]', 'Tarif aplicat', $values['cot_unit'], ['night' => 'Pe noapte', 'stay' => 'O dată pe sejur']);
+            echo '</div>';
         } else {
             echo '<div class="aq-info-fields">';
             aq_pricing_input('pricing[checkin_time]', 'Check-in după', $values['checkin_time'], 'time', 'step="60"');

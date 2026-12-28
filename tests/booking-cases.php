@@ -1,7 +1,9 @@
 <?php
 if (DB_NAME !== 'aquarius_laravel_test' || DB_USER !== 'aquarius_test' || $wpdb->prefix !== 'aq_editor_test_') throw new RuntimeException('Invalid booking fixture');
 aq_booking_install();
-aeq(get_option('aq_booking_schema') === '1' && get_role('aq_booking_reporter')->has_cap('aq_read_booking_reports'), 'Booking tables and least-privilege reporting role installed without touching existing content');
+aeq(get_option('aq_booking_schema') === '2' && get_role('aq_booking_reporter')->has_cap('aq_read_booking_reports'), 'Booking tables and least-privilege reporting role installed without touching existing content');
+require __DIR__ . '/booking-crib-cases.php';
+require __DIR__ . '/booking-payment-link-cases.php';
 aeq(!aq_booking_live_enabled(), 'Live PMS sends disabled by default');
 $bookingAdmin = get_current_user_id();
 $bookingType = aq_channel_inventory()['types']['aq-room-01']['id'];
@@ -28,6 +30,7 @@ $bookingMock = static function ($pre, $args, $url) use (&$bookingMode, &$booking
         if ($bookingMode === 'timeout') return new WP_Error('timeout', 'private fixture-read-token customer@example.invalid');
         if ($bookingMode === 'reject') return ['response' => ['code' => 200], 'body' => '{"ok":false,"mesaj":"private fixture-read-token"}'];
         if ($bookingMode === 'ambiguous') return ['response' => ['code' => 200], 'body' => '{"ok":true}'];
+        if ($bookingMode === 'payment') return ['response' => ['code' => 200], 'body' => '{"ok":true,"id_rezervare":594,"link_plata":"https://secure.euplatesc.ro/pay?ref=test-only"}'];
         return ['response' => ['code' => 200], 'body' => '{"ok":true,"id_rezervare":12345678901234567890,"link_plata":"https://example.invalid/private"}'];
     }
     if ($bookingMode === 'network') return new WP_Error('timeout', 'private fixture-read-token');
@@ -115,7 +118,7 @@ try {
     $bookingMode = 'changed';
     aeq(aq_booking_send($requestRef, true) === $requestRef, 'A PMS price change does not prevent a verified WordPress-priced booking');
     $sendCalls = array_values(array_filter($bookingCalls, static fn($call) => $call['actiune'] === 'send_booking'));
-    aeq(count($sendCalls) === 1 && $sendCalls[0]['reservation']['rooms'][0]['id'] === '12387' && $sendCalls[0]['reservation']['rooms'][0]['price'] === '734.99' && $sendCalls[0]['reservation']['rooms'][0]['child_ages'] === '12,13' && !isset($sendCalls[0]['reservation']['status'], $sendCalls[0]['reservation']['procent_plata']), 'Only exact revalidated room price and explicit party sent; no payment or experimental deposit');
+    aeq(count($sendCalls) === 1 && $sendCalls[0]['reservation']['rooms'][0]['id'] === '12387' && $sendCalls[0]['reservation']['rooms'][0]['price'] === '734.99' && $sendCalls[0]['reservation']['rooms'][0]['child_ages'] === '12,13' && !isset($sendCalls[0]['reservation']['status']) && !isset($sendCalls[0]['reservation']['procent_plata']) && !isset($sendCalls[0]['reservation']['rooms'][0]['procent_plata']), 'Only exact revalidated room price and explicit party sent; no payment or experimental deposit');
     aeq(aq_booking_request_row($requestRef)['status'] === 'pms_confirmed' && aq_booking_request_row($requestRef)['pms_id'] === '12345678901234567890', 'PMS creation confirmation and large external ID stored without precision loss');
     $beforeCalls = count($bookingCalls);
     aeq(is_wp_error(aq_booking_send($requestRef, true)) && is_wp_error(aq_booking_transport($requestRef)) && count($bookingCalls) === $beforeCalls, 'Completed send and transport cannot be replayed');
@@ -125,6 +128,7 @@ try {
         $beforeCalls = count($bookingCalls); aeq(is_wp_error(aq_booking_send($nextRef, true)) && count($bookingCalls) === $beforeCalls, 'No automatic/manual retry of an attempted request: ' . $mode);
     }
     require __DIR__ . '/booking-group-flow.php';
+    require __DIR__ . '/booking-payment-flow.php';
     $bookingMode = 'network'; aeq(is_wp_error(aq_booking_test_search($bookingStay)), 'Failed search returns public-safe error and records failure');
     $bookingMode = 'empty'; $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [] && aq_booking_event_row($emptySearch['reference'])['status'] === 'no_offers', 'No-stock searches retained for demand reporting');
     $bookingMode = 'occupancy'; $emptySearch = aq_booking_test_search($bookingStay); aeq($emptySearch['offers'] === [], 'PMS adult occupancy limits are enforced rather than displaying all observed offers');
@@ -198,7 +202,7 @@ try {
     aeq(aq_booking_save_settings(['revision' => aq_booking_settings_revision(), 'enabled' => '0']) === true && !aq_booking_live_enabled(), 'Administrator can disable sends without enable acknowledgment');
     $pending = aq_booking_create(aq_booking_test_request($search));
     $_GET = ['aq_booking_preview' => '1', 'request' => $pending]; ob_start(); aq_booking_page_html(); $disabledHtml = ob_get_clean();
-    aeq(str_contains($disabledHtml, '<button type="submit" disabled>Trimite în 5starDesk</button>') && str_contains($disabledHtml, 'name="confirm_real"'), 'Disabled send state rendered for pending local request with explicit per-booking confirmation');
+    aeq(str_contains($disabledHtml, '<button type="submit" disabled>Rezervă acum</button>') && str_contains($disabledHtml, 'name="confirm_real"'), 'Disabled send state rendered for pending local request with explicit per-booking confirmation');
     aeq(str_contains($disabledHtml, 'Cererea salvată') && str_contains($disabledHtml, $bookingStay['checkin'] . ' — ' . $bookingStay['checkout']) && str_contains($disabledHtml, '734.99 RON'), 'Review page includes stay, category and quoted price before confirming a real booking');
     aeq(str_contains($bookingHtml, 'Confirmată în 5starDesk') && str_contains($bookingHtml, '12345678901234567890'), 'Confirmed reservation exposes the PMS confirmation number in the themed flow');
     ob_start(); aq_booking_admin_page(); $bookingAdminHtml = ob_get_clean();

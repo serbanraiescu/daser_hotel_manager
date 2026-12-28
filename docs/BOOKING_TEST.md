@@ -1,4 +1,4 @@
-# Rezervare autentificată și istoric — 1.11.0
+# Rezervare autentificată și istoric — 1.12.0
 
 ## Activare și testare pe hosting
 
@@ -8,7 +8,7 @@
 4. Deschide **Rezervă acum** din tema WordPress sau **Deschide pagina de rezervare** din administrare. Din 1.9.0, pagina `/rezervare/` folosește antetul și subsolul temei. Pentru permalinkuri simple se folosește `/?aq_booking=1`. Adresa de previzualizare din versiunile anterioare redirecționează către pagina de rezervare. Accesul este limitat la administratori autentificați și pagina folosește no-cache/noindex. Landingul își aplică separat regulile pentru vizitatori.
 5. Alege perioada, adulții, vârstele copiilor și numărul camerelor. Poți începe direct de pe pagina principală. Pe mobil, sub 650 px, butonul fix „Rezervă acum” revine la căutare sau deschide pagina de rezervare. Căutarea citește calendarul o dată și apelează `get_avail` pentru fiecare componență distinctă. Între căutările aceluiași administrator există o pauză de trei secunde.
 6. Alege oferta, solicitările, contactul și facturarea. Verifică rezumatul. **Salvează cererea locală** nu execută `send_booking`, nu ține stoc și nu trimite emailuri. Contactul și facturarea sunt criptate. Nu apar în URL, jurnal sau export.
-7. Dacă dorești o rezervare REALĂ de test, activează explicit trimiterea în administrare și confirmă avertismentul. Fiecare cerere are separat confirmarea de creare reală și butonul **Trimite în 5starDesk**. Agentul și testele automate nu activează această opțiune pe hosting și nu execută rezervări reale.
+7. Dacă dorești o rezervare REALĂ de test, activează explicit trimiterea în administrare și confirmă avertismentul. Fiecare cerere are separat confirmarea de creare reală și butonul **Rezervă acum**. Agentul și testele automate nu activează această opțiune pe hosting și nu execută rezervări reale.
 8. Dezactivează trimiterea după test. Comutatorul nu anulează o cerere deja în curs. Anularea/ștergerea unei rezervări de test se verifică în PMS; nu există un endpoint de anulare inventat în acest modul.
 
 ## Tarife și eligibilitate
@@ -17,7 +17,7 @@ Administratorul poate verifica între 1 și 13 camere. Categoriile în lucru sun
 
 Se caută cel mult trei combinații pentru numărul de camere și repartizarea selectate, în limita unui buget de căutare. Prețul minim global nu este garantat. Sunt verificate capacitatea, numărul de camere fizice asociate și stocul comun al fiecărei categorii și al fiecărui ID PMS. Unitatea exactă este atribuită de recepție. Dacă nu există o combinație completă, modifică repartizarea sau perioada. Înainte de trimitere se verifică din nou componența, categoria, identificatorii, stocul și prețul fiecărei camere. O singură cerere conține întregul grup în `rooms`. Disponibilitatea reală și interpretarea de către 5starDesk a ID-urilor repetate trebuie confirmate la un test controlat.
 
-Serviciile active cu regim de acces configurat și pătuțurile solicitate se confirmă separat la recepție. Pentru pătuțuri se respectă numărul configurat și numărul copiilor. Datele de facturare, inclusiv denumirea și codul fiscal obligatorii pentru firme, observațiile și solicitările însoțesc trimiterea confirmată în câmpul `notes`. Nu se generează facturi sau costuri de servicii automat.
+Serviciile active selectate se confirmă separat la recepție. Datele de facturare, observațiile și solicitările însoțesc trimiterea în câmpul `notes`. Pentru pătuțuri se aplică regulile descrise mai jos.
 
 Din 1.10.0, totalul cazării vine din **Prețuri și reguli** în WordPress. Tariful standard pe noapte trebuie să acopere fiecare noapte, cu ultima noapte în ziua dinainte de check-out. Se aplică regulile configurate de single, copii și adulți suplimentari. Pentru un adult cu copii, tariful standard include copilul cel mai mare, conform regulii existente a hotelului. Dacă o regulă este necesară, dar lipsește, oferta este blocată. Se folosesc bani întregi și șiruri zecimale. Modulul calculează cazarea și suplimentele de ocupare. Avansurile, plățile, taxele de achitat separat și produsele extra se gestionează distinct.
 
@@ -39,7 +39,21 @@ Cererea locală are referință UUID și chei unice pentru căutare/idempotency.
 | `pms_rejected` | Refuz explicit PMS; fără retry automat |
 | `needs_reconciliation` | Timeout, HTTP/răspuns ambiguu sau rezultat neconfirmat; poate exista deja rezervarea în PMS |
 
-Endpointul este fix HTTPS, TLS verificat, fără redirecturi/retry, timeout 12 secunde și limită 2 MB. `send_booking` este singura scriere, exclusiv după confirmările de mai sus. Nu există cale pentru `platit`. Nu se importă chei din PDF/Laravel/backupuri și nu se activează experimente de avans. Dacă o cerere rămâne neclară, verifică PMS după referința locală înainte de a crea orice copie. Modulul nu pretinde sincronizare de anulări/plăți sau reconciliere automată.
+Endpointul este fix HTTPS, TLS verificat, fără redirecturi/retry, timeout 12 secunde și limită 2 MB. `send_booking` este singura scriere, exclusiv după confirmările de mai sus. Nu există cale pentru `platit`. Nu se importă chei din PDF/Laravel/backupuri. Dacă o cerere rămâne neclară, verifică PMS după referința locală înainte de a crea orice copie. Modulul nu pretinde sincronizare de anulări/plăți sau reconciliere automată.
+
+## Plată și pătuțuri în versiunea 1.12.0
+
+În **Prețuri și reguli → Taxe și beneficii**, configurează „Pătuț bebeluș”. Inventarul implicit este 2, iar 0 dezactivează selecția. Prețul trebuie configurat explicit, inclusiv 0 pentru gratuitate, pe noapte sau pe sejur. Eligibilitatea păstrează regula existentă de 0–2 ani inclusiv. Costul este calculat în bani întregi, distribuit pe camere și inclus o singură dată în prețul transmis. Produsele extra PMS rămân goale pentru a evita dublarea.
+
+Stocul local verifică fiecare noapte și cererile în curs, confirmate sau neclare. Înainte de trimitere, administratorul confirmă separat disponibilitatea din celelalte canale cu recepția. Anulările PMS nu se sincronizează automat. Stocul unei cereri confirmate sau neclare rămâne ocupat pentru perioada ei până la reconciliere. Nu există încă interfață pentru eliberarea anticipată a pătuțului după anulare.
+
+Opțiunea „Vreau să achit integral sejurul” include cazarea și pătuțurile. Celelalte servicii și taxele separate se verifică la recepție. Implicit se păstrează proforma de avans configurată în 5starDesk. Plata integrală folosește experimental `rooms[].procent_plata` cu suma exactă și sufixul RON, după confirmarea administrativă separată. Poziția parametrului și efectul asupra proformei nu sunt confirmate în contractul API disponibil. Un răspuns de rezervare reușită nu validează suma facturată. Verifică proforma înainte de autorizarea unei plăți și oprește testul dacă suma diferă.
+
+După confirmarea rezervării, un `link_plata` valid permite redirecționare HTTP 303. Sunt acceptate numai HTTPS și domeniile exacte 5stardesk.com, www.5stardesk.com, euplatesc.ro, www.euplatesc.ro și secure.euplatesc.ro. Adresa se păstrează criptată separat, asociată cererii și proprietarului. Reluarea plății deschide aceeași adresă fără retrimiterea rezervării. Dacă linkul lipsește sau este respins, rămâne vizibilă confirmarea rezervării.
+
+Adresa de revenire este afișată în **Rezervări și istoric**. Cu permalinkuri standard, aceasta este `/rezervare/?aq_payment_return=1`. Furnizorul trebuie să confirme și să configureze suportul pentru această revenire. Modulul nu inventează parametri API de revenire. În aceeași sesiune de administrator, se redeschide cererea memorată. Dacă există mai multe plăți deschise, administratorul alege cererea din istoric. Revenirea nu marchează plata ca încasată. Verificarea încasării rămâne în 5starDesk.
+
+Upgrade-ul adaugă coloanele pentru linkul criptat și numărul pătuțurilor, păstrând istoricul. Cererile vechi rămân vizibile. Pentru o trimitere nouă trebuie refăcută căutarea.
 
 ## Istoric și date private
 
@@ -64,7 +78,7 @@ Parametri:
 | `from`, `to` | Date ISO pentru intervalul de apariție a evenimentelor, în UTC, inclusiv zilele-limită |
 | `is_test` | `1` pentru teste, `0` pentru viitoarele evenimente comerciale; acum acestea din urmă nu sunt produse |
 
-Răspunsul conține `schema_version`, `timezone`, `items`, `next_after_id`, `has_more`. ID-urile și `price_cents` sunt șiruri exacte; nu converti sumele la float. Perioada căutată (`checkin`/`checkout`) este distinctă de `occurred_at` (data interogării).
+Răspunsul conține `schema_version`, `timezone`, `items`, `next_after_id`, `has_more`. ID-urile și `price_cents` sunt șiruri exacte; nu converti sumele la float. Perioada căutată (`checkin`/`checkout`) este distinctă de `occurred_at` (data interogării). Evenimentele noi includ opțiunea `payment_choice` și numărul `crib_count`. Linkul de plată nu intră în export.
 
 Pentru procesare incrementală, citește pagina, salvează evenimentele în destinație cu cheia unică `id`, apoi persistă cursorul numai după succes. Când `has_more=true`, continuă imediat. Păstrează același set de filtre pentru un cursor; schimbarea intervalului/filtrelor cere un cursor separat. Evită recalcularea cumulată a aceleiași pagini după retry prin deduplicare după ID.
 

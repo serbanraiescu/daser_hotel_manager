@@ -6,7 +6,7 @@ function aq_booking_table(string $kind): string {
     return $wpdb->prefix . ($kind === 'events' ? 'aq_booking_events' : 'aq_booking_requests');
 }
 function aq_booking_install(): void {
-    if (!current_user_can('manage_options') || get_option('aq_booking_schema') === '1') return;
+    if (!current_user_can('manage_options') || get_option('aq_booking_schema') === '2') return;
     global $wpdb;
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     $collation = $wpdb->get_charset_collate();
@@ -46,6 +46,8 @@ function aq_booking_install(): void {
         request_hash varchar(64) NOT NULL,
         quote longtext NOT NULL,
         contact_ciphertext longtext NOT NULL,
+        payment_ciphertext longtext NULL,
+        crib_count smallint unsigned NOT NULL DEFAULT 0,
         pms_id varchar(20) NOT NULL DEFAULT '',
         PRIMARY KEY  (reference),
         UNIQUE KEY search_ref (search_ref),
@@ -59,8 +61,9 @@ function aq_booking_install(): void {
         $status = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS WHERE Name = %s', $table), ARRAY_A);
         if (!$status || strtoupper($status['Engine']) !== 'INNODB') $ready = false;
     }
-    if ($ready) {
-        update_option('aq_booking_schema', '1', false);
+    $columns = $wpdb->get_col("SHOW COLUMNS FROM $requests");
+    if ($ready && !array_diff(['payment_ciphertext', 'crib_count'], $columns)) {
+        update_option('aq_booking_schema', '2', false);
         add_role('aq_booking_reporter', 'Aquarius rapoarte — numai citire', ['read' => true, 'aq_read_booking_reports' => true]);
     }
 }
@@ -89,7 +92,7 @@ function aq_booking_error(string $code): WP_Error {
 }
 function aq_booking_event(string $type, string $status, array $stay = [], string $search = '', string $reservation = '', array $payload = []) {
     global $wpdb;
-    if (get_option('aq_booking_schema') !== '1') return aq_booking_error('storage');
+    if (get_option('aq_booking_schema') !== '2') return aq_booking_error('storage');
     $reference = wp_generate_uuid4();
     if ($type === 'search') $search = $reference;
     if ($stay) $payload['room_count'] = count($stay['rooms'] ?? [$stay]);

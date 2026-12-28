@@ -19,29 +19,53 @@ aeq(count(aq_pricing_types()) === 6, 'Price form reads the six immutable categor
 update_option('aq_pricing', []);
 $empty = aq_pricing_validate(aq_pricing_request());
 aeq(!is_wp_error($empty) && $empty['single_mode'] === null && $empty['deposit_mode'] === null && $empty['resort_tax_cents'] === null && $empty['room_rates']['aq-room-01']['amount'] === null, 'Empty configuration invents no rates, deposit, discount or tax');
+aeq($empty['cot_inventory'] === null && $empty['cot_amount'] === null && $empty['cot_unit'] === null &&
+    aq_pricing_cot_inventory($empty) === 2 && aq_pricing_cot_inventory(['cot_inventory' => '0']) === 0, 'Unconfigured cot inventory uses the hotel default, distinct from an explicit disable');
 $original = ['price_source' => 'pms', 'private_extra' => ['legacy' => 'TEST retained'], 'rooms' => [['room_type_id' => 991, 'rate_id' => 'TEST-opaque-plan', 'price' => '765.43']], 'resort_tax_cents' => 205, 'resort_tax_mode' => 'person_night', 'resort_tax_children' => false, 'resort_tax_included' => true, 'single_mode' => 'discount', 'single_percent' => 20, 'single_amount' => '299.50', 'deposit_mode' => 'first_night', 'deposit_percent' => 30, 'deposit_amount' => '100.00', 'loyalty_percent' => 5, 'cot_inventory' => 2, 'adult_amount' => '50.00', 'adult_unit' => 'night', 'checkin_time' => '15:00', 'checkout_time' => '11:00', 'children' => [['min' => 0, 'max' => 4, 'amount' => '0.00', 'unit' => 'night', 'legacy_id' => 'TEST-child-source'], ['min' => 5, 'max' => 13, 'amount' => '150.00', 'unit' => 'night']]];
 update_option('aq_pricing', $original);
 $beforeCategory = aq_snapshot($category); $beforePhysical = aq_snapshot($room); $beforeGeneral = get_option('aq_general');
 $request = aq_pricing_request();
 aeq($request['pricing']['resort_tax_cents'] === '2.05', 'Imported tax cents display in lei without multiplying the amount');
 $request['pricing']['starts_on'] = '2027-01-01'; $request['pricing']['ends_on'] = '2027-01-31'; $request['pricing']['resort_tax_cents'] = '2,37'; $request['rates']['aq-room-01']['amount'] = '350,29'; $request['pricing']['price_source'] = 'laravel';
+$request['pricing']['cot_amount'] = '35,27'; $request['pricing']['cot_unit'] = 'night';
 $blockBackup = static fn($new, $old) => $old; add_filter('pre_update_option_aq_pricing_editor_original', $blockBackup, 10, 2);
 aeq(is_wp_error(aq_pricing_save($request)) && get_option('aq_pricing') === $original && get_option('aq_pricing_editor_original', null) === null, 'Failure to retain original snapshot prevents any price changes');
 remove_filter('pre_update_option_aq_pricing_editor_original', $blockBackup, 10);
 aeq(aq_pricing_save($request) === true, 'Complete pricing form saves');
 $saved = get_option('aq_pricing');
 aeq($saved['resort_tax_cents'] === 237 && $saved['room_rates']['aq-room-01']['amount'] === '350.29' && $saved['room_rates']['aq-room-01']['currency'] === 'RON', 'Prices and resort tax persist exactly in their documented units');
+aeq($saved['cot_inventory'] === 2 && $saved['cot_amount'] === '35.27' && $saved['cot_unit'] === 'night', 'The cot tariff round-trips exactly while keeping the existing inventory');
 aeq($saved['price_source'] === 'pms' && $saved['rooms'] === $original['rooms'] && $saved['private_extra'] === $original['private_extra'], 'Opaque legacy fields and PMS source are preserved and cannot be changed through the form');
 aeq($saved['children'][0]['legacy_id'] === 'TEST-child-source' && $saved['single_amount'] === '299.50' && $saved['deposit_amount'] === '100.00', 'Child metadata and inactive mode values are preserved');
 aeq(get_option('aq_pricing_editor_original')['pricing'] === $original, 'Original imported pricing receives an exact private snapshot');
 aeq(aq_snapshot($category) === $beforeCategory && aq_snapshot($room) === $beforePhysical && get_option('aq_general') === $beforeGeneral, 'Price save does not alter rooms, galleries or general details');
 $request = aq_pricing_request(); $request['pricing']['deposit_mode'] = 'fixed'; $request['pricing']['deposit_amount'] = '0'; $request['pricing']['single_mode'] = 'fixed_price'; $request['pricing']['single_amount'] = '0';
 aeq(aq_pricing_save($request) === true && get_option('aq_pricing')['deposit_amount'] === '0.00' && get_option('aq_pricing')['single_amount'] === '0.00', 'Explicit zero fixed amounts save correctly');
+$olderPriceForm = aq_pricing_request();
+unset($olderPriceForm['pricing']['cot_amount'], $olderPriceForm['pricing']['cot_unit']);
+aeq(aq_pricing_save($olderPriceForm) === true && get_option('aq_pricing')['cot_amount'] === '35.27' &&
+    get_option('aq_pricing')['cot_unit'] === 'night', 'Older pricing forms preserve both cot tariff settings');
+$partialCotForm = aq_pricing_request();
+unset($partialCotForm['pricing']['cot_unit']);
+aeq(is_wp_error(aq_pricing_save($partialCotForm)) && get_option('aq_pricing')['cot_unit'] === 'night', 'An incomplete cot tariff pair is rejected without erasing its unit');
+$cotForm = aq_pricing_request();
+$cotForm['pricing']['cot_amount'] = '0';
+$cotForm['pricing']['cot_unit'] = '';
+aeq(is_wp_error(aq_pricing_save($cotForm)) && get_option('aq_pricing')['cot_amount'] === '35.27', 'Even a zero cot tariff requires its configured unit');
+$cotForm['pricing']['cot_unit'] = 'stay'; $cotForm['pricing']['cot_inventory'] = '0';
+aeq(aq_pricing_save($cotForm) === true && get_option('aq_pricing')['cot_amount'] === '0.00' &&
+    get_option('aq_pricing')['cot_unit'] === 'stay' && aq_pricing_cot_inventory(get_option('aq_pricing')) === 0,
+    'Cots can be disabled independently from an explicitly free tariff');
+$cotForm = aq_pricing_request();
+$cotForm['pricing']['cot_amount'] = ''; $cotForm['pricing']['cot_unit'] = ''; $cotForm['pricing']['cot_inventory'] = '';
+aeq(aq_pricing_save($cotForm) === true && get_option('aq_pricing')['cot_amount'] === null &&
+    get_option('aq_pricing')['cot_unit'] === null && aq_pricing_cot_inventory(get_option('aq_pricing')) === 2,
+    'Removing an indicative tariff and restoring the default inventory persists missing values as null');
 aeq(get_option('aq_pricing_editor_original')['pricing'] === $original, 'Later edits never overwrite the initial snapshot');
 $withOrphan = get_option('aq_pricing'); $withOrphan['room_rates']['legacy-extra-category'] = ['amount' => '91.23', 'currency' => 'EUR', 'source' => 'TEST unmapped']; $withOrphan['room_rates']['aq-room-01']['legacy_id'] = 'TEST old-rate'; update_option('aq_pricing', $withOrphan);
 aeq(aq_pricing_save(aq_pricing_request()) === true && get_option('aq_pricing')['room_rates']['legacy-extra-category'] === $withOrphan['room_rates']['legacy-extra-category'] && get_option('aq_pricing')['room_rates']['aq-room-01']['legacy_id'] === 'TEST old-rate', 'Unmapped rate entries and per-category metadata are preserved');
 $invalidCases = [
-    ['single_percent', '101'], ['deposit_percent', '-1'], ['loyalty_percent', '2.5'], ['cot_inventory', '21'], ['checkin_time', '24:00'], ['checkout_time', '12:61'], ['single_mode', 'unknown'], ['resort_tax_children', 'yes'], ['ends_on', '2026-12-31'], ['starts_on', '2027-02-30'], ['deposit_amount', '1.001'], ['adult_amount', 1.5],
+    ['single_percent', '101'], ['deposit_percent', '-1'], ['loyalty_percent', '2.5'], ['cot_inventory', '21'], ['cot_amount', '1.001'], ['cot_unit', 'person'], ['checkin_time', '24:00'], ['checkout_time', '12:61'], ['single_mode', 'unknown'], ['resort_tax_children', 'yes'], ['ends_on', '2026-12-31'], ['starts_on', '2027-02-30'], ['deposit_amount', '1.001'], ['adult_amount', 1.5],
 ];
 foreach ($invalidCases as [$field, $value]) {
     $request = aq_pricing_request(); $request['pricing'][$field] = $value; $before = get_option('aq_pricing');
@@ -84,6 +108,8 @@ $recovery = aq_pricing_recover(['aq_pricing_nonce' => 'DO-NOT-STORE', 'pricing' 
 aeq(!isset($recovery['aq_pricing_nonce'], $recovery['pricing']['deposit_amount'], $recovery['rates']['forged']) && $recovery['children'][0]['min'] === '', 'Validation recovery is sanitized and excludes nonce and malformed values');
 $_GET = ['page' => 'aquarius-pricing']; ob_start(); aq_pricing_page(); $pricingHtml = ob_get_clean();
 aeq(substr_count($pricingHtml, 'data-pricing-tab=') === 5 && str_contains($pricingHtml, 'name="aq_pricing_nonce"') && str_contains($pricingHtml, 'name="pricing[resort_tax_cents]"'), 'Five editable tabs with protected centralized form');
+aeq(str_contains($pricingHtml, 'Pătuț bebeluș') && str_contains($pricingHtml, 'name="pricing[cot_amount]"') &&
+    str_contains($pricingHtml, 'name="pricing[cot_unit]"'), 'Baby cot inventory, price and unit are exposed together in the pricing form');
 aeq(!str_contains($pricingHtml, '<pre>') && !str_contains($pricingHtml, 'TEST-opaque-plan') && !str_contains($pricingHtml, 'TEST retained'), 'Page displays editable fields without dumping private legacy configuration');
 $pagenow = 'admin.php'; $plugin_page = 'aquarius-pricing'; $typenow = ''; $parent_file = '';
 $hook = get_plugin_page_hook($plugin_page, $pagenow);
