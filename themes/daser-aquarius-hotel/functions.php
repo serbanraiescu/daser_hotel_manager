@@ -56,6 +56,20 @@ function aq_theme_booking_link(string $label): string {
     $url = $available ? aq_booking_url() : home_url('/contact/');
     return '<a class="button" href="' . esc_url($url) . '">' . esc_html($available ? $label : 'Contact pentru rezervări') . '</a>';
 }
+add_action('template_redirect', static function (): void {
+    if (is_preview() || !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) return;
+    $path = trim($GLOBALS['wp']->request ?? '', '/');
+    if (!is_page('despre-hotel') && !in_array($path, ['despre-hotel', 'despre-noi'], true)) return;
+    $contact = get_page_by_path('contact', OBJECT, ['page']);
+    if (!$contact || $contact->post_status !== 'publish') return;
+    wp_safe_redirect(get_permalink($contact), 301, 'Aquarius');
+    exit;
+}, 5);
+
+add_filter('document_title_parts', static function (array $parts): array {
+    if (is_page('contact')) $parts['title'] = 'Despre noi și contact';
+    return $parts;
+});
 function aq_theme_booking_entry(): string {
     if (current_user_can('manage_options') && function_exists('aq_booking_search_form')) {
         ob_start();

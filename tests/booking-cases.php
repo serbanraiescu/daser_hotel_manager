@@ -210,6 +210,22 @@ try {
     aeq(str_contains($bookingAdminHtml, 'booking-history') && str_contains($bookingAdminHtml, 'DEZACTIVATĂ'), 'History and n8n configuration visible to administrator');
     aeq(!in_array('platit', array_column($bookingCalls, 'actiune'), true), 'No simulated or real payment write path invoked');
     require_once $repo . '/themes/daser-aquarius-hotel/functions.php';
+    $aboutFixture = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_name' => 'despre-hotel',
+        'post_title' => 'Prezentarea test', 'post_content' => '<main id="continut"><h1>Prezentarea test</h1><p>Textul paginii despre hotel.</p></main>']);
+    update_post_meta($aboutFixture, '_aq_imported_layout', 1);
+    $contactFixture = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_name' => 'contact',
+        'post_title' => 'Contact test', 'post_content' => '<p>Textul personalizat de contact.</p>']);
+    $originalQuery = $wp_query;
+    $wp_query = new WP_Query(['page_id' => $contactFixture]);
+    ob_start();
+    require $repo . '/themes/daser-aquarius-hotel/about-contact.php';
+    $combinedPage = ob_get_clean();
+    $wp_query = $originalQuery;
+    aeq(substr_count($combinedPage, '<main') === 1 && substr_count($combinedPage, '<h1>') === 1 &&
+        str_contains($combinedPage, 'Textul paginii despre hotel.') && str_contains($combinedPage, 'Textul personalizat de contact.') &&
+        str_contains($combinedPage, 'Contact și operator'), 'Unified contact renders both editable sources and hotel contact details');
+    wp_delete_post($contactFixture, true);
+    wp_delete_post($aboutFixture, true);
     $oldPermalink = get_option('permalink_structure');
     update_option('permalink_structure', '/%postname%/');
     $themeBar = '<div data-booking-bar><div>Old form</div></div><p>TAIL</p>';

@@ -1,3 +1,8 @@
+# Aquarius 1.15.0 — Despre noi și contact
+
+- Prezentarea hotelului și contactul sunt accesibile dintr-o singură pagină. Adresele vechi de prezentare redirecționează către pagina de contact.
+- Documentat fluxul de plată directă EuPlătesc și înregistrarea avansului sau a plății integrale în 5starDesk.
+
 # Aquarius 1.14.3 — Linkuri în footer
 
 - Footerul folosește un singur link pentru zona SPA și piscine.
